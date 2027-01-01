@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -24,28 +23,33 @@ func (g *Gateway) uploadMedia(w http.ResponseWriter, r *http.Request) {
 		fail(w, 400, "Expected one multipart file")
 		return
 	}
-	file, _, err := r.FormFile("file")
+	file, header, err := r.FormFile("file")
 	if err != nil {
 		fail(w, 400, "Missing file")
 		return
 	}
 	defer file.Close()
-	b, err := io.ReadAll(io.LimitReader(file, maxMedia+1))
-	if err != nil || len(b) > maxMedia {
+	if header.Size > maxMedia {
 		fail(w, 413, "Maximum 8 MiB")
 		return
 	}
-	mime := http.DetectContentType(b)
+	prefix, err := io.ReadAll(io.LimitReader(file, 512))
+	if err != nil {
+		fail(w, 400, "Invalid file")
+		return
+	}
+	mime := http.DetectContentType(prefix)
 	kind := map[string]string{"image/png": "image", "image/jpeg": "image", "application/pdf": "document"}[mime]
 	if kind == "" {
 		fail(w, 415, "JPEG, PNG or PDF required")
 		return
 	}
-	req, err := http.NewRequestWithContext(r.Context(), "POST", strings.TrimRight(g.Server, "/")+"/_matrix/media/v3/upload", bytes.NewReader(b))
+	req, err := http.NewRequestWithContext(r.Context(), "POST", strings.TrimRight(g.Server, "/")+"/_matrix/media/v3/upload", io.NewSectionReader(file, 0, header.Size))
 	if err != nil {
 		fail(w, 500, "Invalid server")
 		return
 	}
+	req.ContentLength = header.Size
 	req.Header.Set("Content-Type", mime)
 	req.Header.Set("Authorization", "Bearer "+g.MatrixToken)
 	res, err := client.Do(req)
@@ -71,7 +75,7 @@ func (g *Gateway) uploadMedia(w http.ResponseWriter, r *http.Request) {
 			delete(g.media, k)
 		}
 	}
-	g.media[id] = upload{data.URI, kind, mime, len(b), time.Now().Add(time.Hour)}
+	g.media[id] = upload{data.URI, kind, mime, int(header.Size), time.Now().Add(time.Hour)}
 	g.mu.Unlock()
 	reply(w, 200, obj{"id": id})
 }

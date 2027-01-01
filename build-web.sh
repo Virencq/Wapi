@@ -10,5 +10,5 @@ cd client
 flutter pub get --enforce-lockfile
 flutter gen-l10n
 bash -e scripts/prepare-web.sh
-flutter build web --dart-define="WAPI_HOME=${WAPI_HOME:-localhost}" --dart-define="WAPI_ROOM=${WAPI_ROOM:-}"
+flutter build web --release --dart-define="WAPI_HOME=${WAPI_HOME:-localhost}" --dart-define="WAPI_ROOM=${WAPI_ROOM:-}"
 echo 'Built client/build/web. Use a local HTTP server to test.'

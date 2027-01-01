@@ -14,7 +14,7 @@ git clone https://github.com/Virencq/Wapi.git
 Set-Location Wapi
 go test -v ./...
 go vet ./...
-go build -o wapi.exe ./cmd/wapi
+go build -trimpath -ldflags="-s -w" -o wapi.exe ./cmd/wapi
 flutter doctor -v
 flutter devices
 Set-Location ui
@@ -135,3 +135,12 @@ Upload to the media endpoint with the bearer token. Use the returned id in a mes
 ~~~
 
 For PNG or JPEG use image for both type and payload key. Limit 8 MiB. IDs expire after one hour or a restart. Expiry does not delete the file from Matrix. The gateway checks file signatures only. No antivirus scanning or remote link fetching. Use synthetic files only.
+
+## Performance checks for releases
+
+The Windows build command strips debug symbols. Omit the linker flags for debugging.
+The gateway reads only a 512-byte header to identify attachments and reuses multipart data for upload.
+For signed Android builds use flutter build apk --release --split-per-abi after signing configuration.
+Compare the APK for one CPU architecture, not the combined debug APK.
+Measure a cold launch to the first usable chat list and message latency on the same phone across builds.
+For web, measure transferred bytes and time to first usable chat on a cold browser cache, then repeat with a warm cache.
