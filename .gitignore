@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+local/
+client/
+*.exe
+*.db*
+*.pem
+*.key
+*.jks
+*.keystore
+*.log
+.dart_tool/
+build/
