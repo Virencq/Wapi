@@ -70,7 +70,7 @@ No WACRM account or Meta credential is used.
 1. Create an invite-only, unencrypted business test room with exactly two joined users.
    Explain that staff and software can read this room and get consent first.
    Never disable encryption on a personal chat. Do not reuse a personal login.
-2. Copy config.example.json to local/config.json. Restrict file access to your OS user.
+2. Run ./wapi.exe init from the project root to create local/config.json. It generates distinct credentials once and refuses to overwrite existing settings. Restrict file access to your OS user.
    Use the dedicated bot access token for MatrixToken. Set distinct random Token, VerifyToken
    and AppSecret values (at least 32 random bytes each, encoded as hex). Use only synthetic
    digits for the customer lookup key. The mapping is manual and does not verify a phone.
@@ -78,7 +78,7 @@ No WACRM account or Meta credential is used.
    return hub.challenge unchanged. Exclude the query from access logs. POST must verify
    X-Hub-Signature-256 against HMAC-SHA256 of the raw body with AppSecret and deduplicate
    message IDs before acknowledging. Use TLS outside loopback.
-4. From the project root run go run ./cmd/wapi. It listens on 127.0.0.1:8787 only.
+4. Run go run ./cmd/wapi check to test the bot identity, room policies and webhook challenge. Then run go run ./cmd/wapi. It listens on 127.0.0.1:8787 only.
    Send a subscription request on each restart and wait for Subscription ready on first setup.
    On subsequent runs the cursor resumes after subscription. Never reuse cursor files for a different account.
 
@@ -93,7 +93,8 @@ GET /health is outside the version prefix. All credentials must be separate from
 | GET /{business_id}/phone_numbers | Number discovery |
 | POST /{business_id}/subscribed_apps | Verify callback challenge and activate |
 | GET /{business_id}/subscribed_apps | In-process subscription state |
-| POST /{phone_id}/messages | Send text to an approved Matrix room |
+| POST /{phone_id}/messages | Send text or an uploaded attachment to an approved Matrix room |
+| POST /{phone_id}/media | Upload JPEG, PNG or PDF using multipart fields file and messaging_product=whatsapp |
 
 ~~~json
 {"messaging_product":"whatsapp","to":"15550100001","type":"text","text":{"body":"Order received"}}
@@ -109,5 +110,28 @@ are not atomic with sends. Do not rely on them as a production security boundary
 
 No provider selector in WACRM yet. Switching requires provider-specific URLs, tokens,
 webhook verification, ID routing and connection checks there. No PIN registration, templates,
-media bridge, read/delivery events, app-level onboarding, multi-tenant isolation, key rotation,
+inbound media, read/delivery events, app-level onboarding, multi-tenant isolation, key rotation,
 production call service, push setup or release builds yet. No production security audit.
+
+## Browser client (build path, unverified)
+
+Run the Windows setup above through client preparation. Review client/scripts/prepare-web.sh first. It downloads third-party artifacts and the LiveKit client source. Use a clean generated checkout without personal files. On Windows use Git Bash with Flutter, Go, curl, unzip, sed and Mike Farah yq on PATH. From the Wapi root:
+
+~~~bash
+export WAPI_HOME=chat.example.org
+export WAPI_ROOM='!example:chat.example.org'
+bash build-web.sh
+python -m http.server 8080 --bind 127.0.0.1 --directory client/build/web
+~~~
+
+Open http://127.0.0.1:8080 on the PC. Replace the placeholders first. The browser uses Matrix credentials. Never embed the business API key, Matrix bot token or webhook secret in the web bundle. The optional business shortcut is only for a joined test room. No separate web admin panel is included.
+
+## Outbound attachment pilot
+
+Upload to the media endpoint with the bearer token. Use the returned id in a message:
+
+~~~json
+{"messaging_product":"whatsapp","to":"15550100001","type":"document","document":{"id":"REPLACE","filename":"quote.pdf","caption":"Test quote"}}
+~~~
+
+For PNG or JPEG use image for both type and payload key. Limit 8 MiB. IDs expire after one hour or a restart. Expiry does not delete the file from Matrix. The gateway checks file signatures only. No antivirus scanning or remote link fetching. Use synthetic files only.

@@ -32,6 +32,7 @@ type Gateway struct {
 	Config
 	mu     sync.Mutex
 	active bool
+	media  map[string]upload
 }
 
 var client = &http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -159,6 +160,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.active = true
 		g.mu.Unlock()
 		reply(w, 200, obj{"success": true})
+	case "POST " + g.PhoneID + "/media":
+		g.uploadMedia(w, r)
 	case "POST " + g.PhoneID + "/messages":
 		g.send(w, r)
 	default:
@@ -167,9 +170,10 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 func (g *Gateway) send(w http.ResponseWriter, r *http.Request) {
 	var v struct {
-		To, Type string
-		Product  string `json:"messaging_product"`
-		Text     struct {
+		To, Type        string
+		Product         string `json:"messaging_product"`
+		Image, Document *mediaRef
+		Text            *struct {
 			Body    string
 			Preview bool `json:"preview_url"`
 		}
@@ -177,8 +181,21 @@ func (g *Gateway) send(w http.ResponseWriter, r *http.Request) {
 	}
 	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 32768))
 	d.DisallowUnknownFields()
-	if d.Decode(&v) != nil || d.Decode(&struct{}{}) != io.EOF || v.Product != "whatsapp" || v.Type != "text" || strings.TrimSpace(v.Text.Body) == "" || len([]rune(v.Text.Body)) > 4096 {
-		fail(w, 400, "Expected one text message")
+	if d.Decode(&v) != nil || d.Decode(&struct{}{}) != io.EOF || v.Product != "whatsapp" || (v.Recipient != "" && v.Recipient != "individual") {
+		fail(w, 400, "Invalid message")
+		return
+	}
+	var payload obj
+	switch {
+	case v.Type == "text" && v.Text != nil && v.Image == nil && v.Document == nil && strings.TrimSpace(v.Text.Body) != "" && len([]rune(v.Text.Body)) <= 4096:
+		payload = obj{"msgtype": "m.text", "body": v.Text.Body}
+	case v.Type == "image" && v.Text == nil && v.Document == nil:
+		payload = g.attachment(v.Type, v.Image)
+	case v.Type == "document" && v.Text == nil && v.Image == nil:
+		payload = g.attachment(v.Type, v.Document)
+	}
+	if payload == nil {
+		fail(w, 400, "Invalid text or attachment ID")
 		return
 	}
 	n := strings.TrimPrefix(v.To, "+")
@@ -195,7 +212,7 @@ func (g *Gateway) send(w http.ResponseWriter, r *http.Request) {
 	var result struct {
 		ID string `json:"event_id"`
 	}
-	e := g.matrix(r.Context(), "PUT", room(x)+"send/m.room.message/"+tx, obj{"msgtype": "m.text", "body": v.Text.Body}, &result)
+	e := g.matrix(r.Context(), "PUT", room(x)+"send/m.room.message/"+tx, payload, &result)
 	if e != nil || result.ID == "" {
 		fail(w, 502, "Matrix send failed")
 		return
@@ -226,9 +243,23 @@ func (g *Gateway) challenge(ctx context.Context) bool {
 	return e == nil && res.StatusCode == 200 && string(b) == nonce
 }
 func main() {
+	mode := "serve"
+	if len(os.Args) > 1 {
+		mode = os.Args[1]
+	}
+	if mode == "init" {
+		if err := initConfig(); err != nil {
+			log.Fatal(err)
+		}
+		log.Print("Created local/config.json. Set dedicated Matrix credentials, room and callback before running check.")
+		return
+	}
+	if mode != "serve" && mode != "check" {
+		log.Fatal("Usage: wapi [init|check|serve]")
+	}
 	data, e := os.ReadFile("local/config.json")
 	var c Config
-	if e != nil || json.Unmarshal(data, &c) != nil || !c.valid() {
+	if e != nil || json.Unmarshal(data, &c) != nil || !c.complete() {
 		log.Fatal("Invalid local/config.json. See README.")
 	}
 	g := &Gateway{Config: c}
@@ -237,6 +268,12 @@ func main() {
 	}
 	if g.matrix(context.Background(), "GET", "account/whoami", nil, &me) != nil || me.ID != c.Bot {
 		log.Fatal("Check the dedicated business Matrix account")
+	}
+	if mode == "check" {
+		if err := g.check(context.Background()); err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
 	go g.receive()
 	s := http.Server{Addr: "127.0.0.1:8787", Handler: g, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 40 * time.Second, IdleTimeout: 60 * time.Second}
