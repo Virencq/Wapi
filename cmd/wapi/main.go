@@ -247,6 +247,10 @@ func main() {
 	if len(os.Args) > 1 {
 		mode = os.Args[1]
 	}
+	if mode == "web" {
+		runWeb()
+		return
+	}
 	if mode == "init" {
 		if err := initConfig(); err != nil {
 			log.Fatal(err)
@@ -255,7 +259,7 @@ func main() {
 		return
 	}
 	if mode != "serve" && mode != "check" {
-		log.Fatal("Usage: wapi [init|check|serve]")
+		log.Fatal("Usage: wapi [init|check|serve|web]")
 	}
 	data, e := os.ReadFile("local/config.json")
 	var c Config
