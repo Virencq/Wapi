@@ -1,0 +1,16 @@
+{
+  "Name": "Pilot shop",
+  "Phone": "15550100000",
+  "PhoneID": "123",
+  "BusinessID": "456",
+  "Server": "http://127.0.0.1:8008",
+  "Bot": "@sales:localhost",
+  "MatrixToken": "",
+  "Token": "",
+  "VerifyToken": "",
+  "AppSecret": "",
+  "Callback": "http://127.0.0.1:9091/wapi",
+  "Customers": {
+    "15550100001": {"Room": "!replace:localhost", "User": "@customer:localhost"}
+  }
+}

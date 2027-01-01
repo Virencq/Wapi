@@ -1,0 +1,113 @@
+# Wapi · local messaging pilot
+
+A Flutter client patch and a Go business API for an independent Matrix network.
+Early development only. No deployment, no WhatsApp access and no real customer data.
+Use a disposable test server and two test accounts. No GitHub Actions required.
+
+## Windows PC
+
+Install Git, Go 1.24 or newer and Flutter stable with Dart 3.11.1 or newer.
+For Android, install the Android SDK and connect a test phone.
+
+~~~powershell
+git clone https://github.com/Virencq/Wapi.git
+Set-Location Wapi
+go test -v ./...
+go vet ./...
+go build -o wapi.exe ./cmd/wapi
+flutter doctor -v
+flutter devices
+Set-Location ui
+flutter pub get
+flutter test
+Set-Location ..
+~~~
+
+The UI tests run independently of the upstream messenger. For a first Android build:
+
+~~~powershell
+go run ./cmd/setup
+Set-Location client
+flutter pub get --enforce-lockfile
+flutter gen-l10n
+flutter build apk --debug
+~~~
+
+Setup fetches [FluffyChat at a pinned revision](https://github.com/krille-chan/fluffychat/tree/def662ee5b95ce12e98deb19b29f339d474c94b9),
+applies client.patch and copies the tested business tile into the generated client.
+It refuses to overwrite an existing client directory. Keep changes in the patch and ui folder.
+The Flutter client modifications follow upstream AGPL-3.0-or-later. Retain notices and provide the corresponding source for modified distributions. No store signing or production branding is configured.
+
+Use a test Matrix homeserver reachable from the device over HTTPS. Replace both example values with the actual server name and the approved business room ID. Never put tokens in build flags.
+
+~~~powershell
+flutter run --dart-define=WAPI_HOME=chat.example.org '--dart-define=WAPI_ROOM=!example:chat.example.org'
+~~~
+
+The tile appears for joined members only. Without WAPI_ROOM there is no shortcut. A phone's localhost is the phone itself.
+The base client includes Linux and macOS targets. For web, review upstream scripts/prepare-web.sh and prepare the web dependencies before building. These platforms and Android still need device/build verification.
+
+## Live, isolated text test
+
+On Linux with Python 3.12, Go and ports 8008 and 8787 free:
+
+~~~sh
+python3 -m venv local/venv
+. local/venv/bin/activate
+python -m pip install matrix-synapse==1.167.1
+python tests/live.py
+~~~
+
+The script starts a temporary [Synapse](https://github.com/element-hq/synapse) server,
+creates a business account and customer, checks discovery and subscription, sends text
+through Wapi, verifies retrieval by the customer, and checks a signed Hindi reply
+against a local test receiver. It then enables room encryption and checks rejection.
+It tears down the test data on exit. Synapse is a separate test dependency, not a Go homeserver.
+No WACRM account or Meta credential is used.
+
+## Run the gateway against your own test server
+
+1. Create an invite-only, unencrypted business test room with exactly two joined users.
+   Explain that staff and software can read this room and get consent first.
+   Never disable encryption on a personal chat. Do not reuse a personal login.
+2. Copy config.example.json to local/config.json. Restrict file access to your OS user.
+   Use the dedicated bot access token for MatrixToken. Set distinct random Token, VerifyToken
+   and AppSecret values (at least 32 random bytes each, encoded as hex). Use only synthetic
+   digits for the customer lookup key. The mapping is manual and does not verify a phone.
+3. Configure the test callback you control. GET must verify hub.verify_token and
+   return hub.challenge unchanged. Exclude the query from access logs. POST must verify
+   X-Hub-Signature-256 against HMAC-SHA256 of the raw body with AppSecret and deduplicate
+   message IDs before acknowledging. Use TLS outside loopback.
+4. From the project root run go run ./cmd/wapi. It listens on 127.0.0.1:8787 only.
+   Send a subscription request on each restart and wait for Subscription ready on first setup.
+   On subsequent runs the cursor resumes after subscription. Never reuse cursor files for a different account.
+
+## API subset
+
+Base http://127.0.0.1:8787/v21.0 with Authorization: Bearer followed by the Wapi Token.
+GET /health is outside the version prefix. All credentials must be separate from Meta.
+
+| Route | Implemented behavior |
+|---|---|
+| GET /{phone_id} | Test identity |
+| GET /{business_id}/phone_numbers | Number discovery |
+| POST /{business_id}/subscribed_apps | Verify callback challenge and activate |
+| GET /{business_id}/subscribed_apps | In-process subscription state |
+| POST /{phone_id}/messages | Send text to an approved Matrix room |
+
+~~~json
+{"messaging_product":"whatsapp","to":"15550100001","type":"text","text":{"body":"Order received"}}
+~~~
+
+The compatibility field is a wire format only. No message goes to WhatsApp. Use a unique
+Idempotency-Key per logical send and reuse it only for retries of that same payload.
+Inbound sync begins at activation. Callback failures retry the batch and may replay events.
+A limited sync stops progress until manually reconciled. Current membership checks
+are not atomic with sends. Do not rely on them as a production security boundary.
+
+## Still open
+
+No provider selector in WACRM yet. Switching requires provider-specific URLs, tokens,
+webhook verification, ID routing and connection checks there. No PIN registration, templates,
+media bridge, read/delivery events, app-level onboarding, multi-tenant isolation, key rotation,
+production call service, push setup or release builds yet. No production security audit.

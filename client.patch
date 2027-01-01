@@ -1,0 +1,161 @@
+diff --git a/android/app/build.gradle.kts b/android/app/build.gradle.kts
+index 82b6b39..31ddbae 100644
+--- a/android/app/build.gradle.kts
++++ b/android/app/build.gradle.kts
+@@ -66,7 +66,7 @@ android {
+     }
+ 
+     defaultConfig {
+-        applicationId = "chat.fluffy.fluffychat"
++        applicationId = "app.wapi.pilot"
+         minSdk = flutter.minSdkVersion
+         targetSdk = flutter.targetSdkVersion
+         versionCode = flutter.versionCode
+diff --git a/android/app/src/main/AndroidManifest.xml b/android/app/src/main/AndroidManifest.xml
+index bc3420d..637d972 100644
+--- a/android/app/src/main/AndroidManifest.xml
++++ b/android/app/src/main/AndroidManifest.xml
+@@ -28,7 +28,7 @@
+     <uses-sdk
+             tools:overrideLibrary="io.wazo.callkeep, net.touchcapture.qr.flutterqr, com.cloudwebrtc.webrtc, org.webrtc, com.it_nomads.fluttersecurestorage, com.pichillilorenzo.flutter_inappwebview, com.example.video_compress, com.otaliastudios.transcoder, com.otaliastudios.opengl, com.kineapps.flutter_file_dialog, com.llfbandit.record, com.pravera.flutter_foreground_task"/>
+     <application
+-        android:label="FluffyChat"
++        android:label="Wapi"
+         android:icon="@mipmap/ic_launcher"
+         android:requestLegacyExternalStorage="true"
+         android:allowBackup="false"
+diff --git a/lib/config/setting_keys.dart b/lib/config/setting_keys.dart
+index 5392316..64ddfbe 100644
+--- a/lib/config/setting_keys.dart
++++ b/lib/config/setting_keys.dart
+@@ -52,8 +52,11 @@ enum AppSettings<T> {
+   ),
+   displayChatDetailsColumn('chat.fluffy.display_chat_details_column', false),
+   // AppConfig-mirrored settings
+-  applicationName<String>('chat.fluffy.application_name', 'FluffyChat'),
+-  defaultHomeserver<String>('chat.fluffy.default_homeserver', 'matrix.org'),
++  applicationName<String>('chat.fluffy.application_name', 'Wapi'),
++  defaultHomeserver<String>(
++    'chat.fluffy.default_homeserver',
++    const String.fromEnvironment('WAPI_HOME', defaultValue: 'localhost'),
++  ),
+   // colorSchemeSeed stored as ARGB int
+   colorSchemeSeedInt<int>('chat.fluffy.color_scheme_seed', 0xFF5625BA),
+   emojiSuggestionLocale<String>('emoji_suggestion_locale', ''),
+diff --git a/lib/pages/chat_list/chat_list_body.dart b/lib/pages/chat_list/chat_list_body.dart
+index a6aee47..92a69c1 100644
+--- a/lib/pages/chat_list/chat_list_body.dart
++++ b/lib/pages/chat_list/chat_list_body.dart
+@@ -4,6 +4,7 @@
+ // SPDX-License-Identifier: AGPL-3.0-or-later
+ 
+ import 'package:cupertino_ui/cupertino_ui.dart';
++import 'package:fluffychat/business_inbox.dart';
+ import 'package:fluffychat/config/setting_keys.dart';
+ import 'package:fluffychat/l10n/l10n.dart';
+ import 'package:fluffychat/pages/chat_list/chat_list.dart';
+@@ -43,6 +44,10 @@ class ChatListViewBody extends StatelessWidget {
+         setActiveSpace: controller.setActiveSpace,
+       );
+     }
++    const businessRoom = String.fromEnvironment('WAPI_ROOM');
++    final business = businessRoom.isEmpty
++        ? null
++        : client.getRoomById(RoomId(businessRoom));
+     final spaces = client.rooms.where((r) => r.isSpace);
+     final spaceDelegateCandidates = <String, Room>{};
+     for (final space in spaces) {
+@@ -80,6 +85,14 @@ class ChatListViewBody extends StatelessWidget {
+           controller: controller.scrollController,
+           slivers: [
+             ChatListHeader(controller: controller),
++            if (!controller.isSearchMode &&
++                business != null &&
++                business.membership == Membership.join)
++              SliverToBoxAdapter(
++                child: BusinessInbox(
++                  openRoom: () => controller.onChatTap(business),
++                ),
++              ),
+             SliverList(
+               delegate: SliverChildListDelegate([
+                 if (controller.isSearchMode) ...[
+diff --git a/linux/CMakeLists.txt b/linux/CMakeLists.txt
+index ecb5b87..450f077 100644
+--- a/linux/CMakeLists.txt
++++ b/linux/CMakeLists.txt
+@@ -9,7 +9,7 @@ set(OPENSSL_USE_STATIC_LIBS OFF)
+ set(BINARY_NAME "fluffychat")
+ # The unique GTK application identifier for this application. See:
+ # https://wiki.gnome.org/HowDoI/ChooseApplicationID
+-set(APPLICATION_ID "chat.fluffy.fluffychat")
++set(APPLICATION_ID "app.wapi.pilot")
+ 
+ # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
+ # versions of CMake.
+diff --git a/linux/my_application.cc b/linux/my_application.cc
+index 986be4e..cd70b25 100644
+--- a/linux/my_application.cc
++++ b/linux/my_application.cc
+@@ -53,11 +53,11 @@ static void my_application_activate(GApplication* application) {
+   if (use_header_bar) {
+     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
+     gtk_widget_show(GTK_WIDGET(header_bar));
+-    gtk_header_bar_set_title(header_bar, "FluffyChat");
++    gtk_header_bar_set_title(header_bar, "Wapi");
+     gtk_header_bar_set_show_close_button(header_bar, TRUE);
+     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
+   } else {
+-    gtk_window_set_title(window, "FluffyChat");
++    gtk_window_set_title(window, "Wapi");
+   }
+ 
+   gtk_window_set_default_size(window, 864, 720);
+diff --git a/macos/Runner/Configs/AppInfo.xcconfig b/macos/Runner/Configs/AppInfo.xcconfig
+index 2170e5e..2521fa7 100644
+--- a/macos/Runner/Configs/AppInfo.xcconfig
++++ b/macos/Runner/Configs/AppInfo.xcconfig
+@@ -8,7 +8,7 @@
+ PRODUCT_NAME = FluffyChat
+ 
+ // The application's bundle identifier
+-PRODUCT_BUNDLE_IDENTIFIER = im.fluffychat.app
++PRODUCT_BUNDLE_IDENTIFIER = app.wapi.pilot
+ 
+ // The copyright displayed in application information
+ PRODUCT_COPYRIGHT = Copyright © 2023 FluffyChat authors. All rights reserved.
+diff --git a/web/index.html b/web/index.html
+index a3c336d..2ad7acd 100644
+--- a/web/index.html
++++ b/web/index.html
+@@ -24,7 +24,7 @@
+   <!-- iOS meta tags & icons -->
+   <meta name="mobile-web-app-capable" content="yes">
+   <meta name="apple-mobile-web-app-status-bar-style" content="black">
+-  <meta name="apple-mobile-web-app-title" content="FluffyChat">
++  <meta name="apple-mobile-web-app-title" content="Wapi">
+   <link rel="apple-touch-icon" href="icons/Icon-192.png">
+ 
+   <!-- Favicon -->
+@@ -32,7 +32,7 @@
+   <link rel="icon" type="image/png" sizes="32x32" href="icons/Icon-32.png">
+   <link rel="icon" type="image/png" sizes="48x48" href="icons/Icon-48.png">
+ 
+-  <title>FluffyChat</title>
++  <title>Wapi</title>
+   <link rel="manifest" href="manifest.json">
+   <script src="Imaging.js"></script>
+ 
+diff --git a/web/manifest.json b/web/manifest.json
+index 117b277..1e84121 100644
+--- a/web/manifest.json
++++ b/web/manifest.json
+@@ -1,6 +1,6 @@
+ {
+-    "name": "FluffyChat",
+-    "short_name": "FluffyChat",
++    "name": "Wapi",
++    "short_name": "Wapi",
+     "start_url": ".",
+     "display": "standalone",
+     "background_color": "#FFFFFF",
