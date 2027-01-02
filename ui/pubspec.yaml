@@ -5,6 +5,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_contacts:
+    git:
+      url: https://github.com/QuisApp/flutter_contacts.git
+      ref: 33bcec6c65cce100fd8172d17ee1b1acc39b2164
 dev_dependencies:
   flutter_test:
     sdk: flutter

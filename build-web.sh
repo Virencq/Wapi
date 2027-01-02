@@ -7,7 +7,7 @@ for tool in go git flutter dart curl unzip yq sed; do
 done
 if [[ ! -d client ]]; then go run ./cmd/setup; fi
 cd client
-flutter pub get --enforce-lockfile
+flutter pub get
 flutter gen-l10n
 bash -e scripts/prepare-web.sh
 flutter build web --release --dart-define="WAPI_HOME=${WAPI_HOME:-localhost}" --dart-define="WAPI_ROOM=${WAPI_ROOM:-}"

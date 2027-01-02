@@ -1,0 +1,23 @@
+diff --git a/lib/pages/new_private_chat/new_private_chat_view.dart b/lib/pages/new_private_chat/new_private_chat_view.dart
+index e09d844..b3b6fed 100644
+--- a/lib/pages/new_private_chat/new_private_chat_view.dart
++++ b/lib/pages/new_private_chat/new_private_chat_view.dart
+@@ -13,8 +13,10 @@ import 'package:fluffychat/widgets/avatar.dart';
+ import 'package:fluffychat/widgets/layouts/max_width_body.dart';
+ import 'package:fluffychat/widgets/matrix.dart';
+ import 'package:go_router/go_router.dart';
++import 'package:flutter/foundation.dart';
+ import 'package:material_ui/material_ui.dart';
+ import 'package:pretty_qr_code/pretty_qr_code.dart';
++import 'package:fluffychat/wapi_phone_contacts.dart';
+ 
+ import '../../widgets/qr_code_viewer.dart';
+ 
+@@ -34,6 +36,7 @@ class NewPrivateChatView extends StatelessWidget {
+         scrolledUnderElevation: 0,
+         leading: const Center(child: BackButton()),
+         title: Text(L10n.of(context).newChat),
++        actions: [if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) const WapiPhoneContactsButton()],
+         backgroundColor: theme.scaffoldBackgroundColor,
+       ),
+       body: MaxWidthBody(

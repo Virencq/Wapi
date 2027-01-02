@@ -34,7 +34,7 @@ The local pilot includes a navigation rail, local dark-mode preference, emoji pi
 
 ## Windows PC
 
-Install Git, Go 1.24 or newer and Flutter stable with Dart 3.11.1 or newer.
+Install Git, Go 1.24 or newer and Flutter 3.44 or newer with Dart 3.12 or newer.
 For Android, install the Android SDK and connect a test phone.
 
 ~~~powershell
@@ -56,7 +56,7 @@ The UI tests run independently of the upstream messenger. For a first Android bu
 ~~~powershell
 go run ./cmd/setup
 Set-Location client
-flutter pub get --enforce-lockfile
+flutter pub get
 flutter gen-l10n
 flutter build apk --debug
 ~~~
@@ -71,6 +71,12 @@ Use a test Matrix homeserver reachable from the device over HTTPS. Replace both 
 ~~~powershell
 flutter run --dart-define=WAPI_HOME=chat.example.org '--dart-define=WAPI_ROOM=!example:chat.example.org'
 ~~~
+
+Android includes an optional Phone contacts menu on the New chat screen. It opens the Android contact creator or lets the user select and edit an existing phone contact using the system editor. This does not import contacts, discover Wapi users or synchronize the phone address book. Verify on a physical Android device.
+
+The contact integration uses the MIT-licensed [flutter_contacts](https://github.com/QuisApp/flutter_contacts) plugin at commit `33bcec6c65cce100fd8172d17ee1b1acc39b2164`. Flutter resolves it from GitHub during setup. It requires Flutter 3.44+ and Dart 3.12+. Generated `client/pubspec.lock` is updated by `flutter pub get`; re-run the dependency installation once after applying changes.
+
+Google Drive chat backup is not implemented. Google's [Drive appDataFolder](https://developers.google.com/workspace/drive/api/guides/appdata), [googleapis.dart](https://github.com/google/googleapis.dart) (BSD-3-Clause) and [google_sign_in](https://github.com/flutter/packages/tree/main/packages/google_sign_in/google_sign_in) (BSD-3-Clause) are candidates. A restorable chat archive and audited encryption/key recovery need to be implemented before offering backup.
 
 The tile appears for joined members only. Without WAPI_ROOM there is no shortcut. A phone's localhost is the phone itself.
 The base client includes Linux and macOS targets. For web, review upstream scripts/prepare-web.sh and prepare the web dependencies before building. These platforms and Android still need device/build verification.
