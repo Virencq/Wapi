@@ -17,7 +17,7 @@ $('login').onsubmit=async e=>{
  await api(signup?'signup':'login',JSON.stringify({Name:$('namebox').value,Password:$('password').value,Business:$('biz').checked}));
  location.reload();
 };
-$('exit').onclick=async()=>{if(recording)stopRecording(false);hang();await api('logout','');location.reload()};
+$('exit').onclick=async()=>{cancelRecording();hang();await api('logout','');location.reload()};
 function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
 let threads={},reads={},unavailable={},replies=[],version=0,tab='all',sending=false,view='chats',callHistory=[];
 const latest={},counts={},dated={},drafts={},pendingRead={};
@@ -61,14 +61,14 @@ async function markRead(){
 function controls(){
  if(!active)return;
  const locked=!!unavailable[active],t=threads[active]||{};
- $('bar').hidden=locked;$('unavailable').hidden=!locked;
+ $('bar').hidden=locked||!!recording;$('unavailable').hidden=!locked;
  $('video').disabled=$('audio').disabled=locked;
  $('block').textContent=t.Blocked?'Unblock contact':'Block contact';
  $('stage').value=t.Status||'open';
  $('number').textContent=[people[active].Business?'Business':'Personal',active,label(t.Status)].filter(Boolean).join(' · ');
 }
 function openChat(id){
- if(recording)stopRecording(false);
+ cancelRecording();
  if(active)drafts[active]=$('textbox').value;
  for(const u of audioURLs)URL.revokeObjectURL(u);audioURLs.clear();active=id;clearReply();$('textbox').value=drafts[id]||'';$('app').classList.add('open');$('empty').hidden=true;
  $('top').hidden=$('stream').hidden=false;
@@ -116,7 +116,7 @@ function render(m){
  if(mine){const status=el('span',m.ID<=reads[active]?' · ✓✓ Read':' · ✓ Sent');status.dataset.mid=m.ID;stamp.append(status)}
  b.append(stamp);$('stream').append(b);
 }
-$('back').onclick=()=>$('app').classList.remove('open');$('filter').oninput=()=>{if(view==='contacts')directory();else if(view==='calls')callRows($('callList'),callHistory.filter(c=>(people[c.from===me.ID?c.to:c.from]?.Name||'').toLowerCase().includes($('filter').value.toLowerCase())));else contacts()};
+$('back').onclick=()=>{cancelRecording();$('app').classList.remove('open')};$('filter').oninput=()=>{if(view==='contacts')directory();else if(view==='calls')callRows($('callList'),callHistory.filter(c=>(people[c.from===me.ID?c.to:c.from]?.Name||'').toLowerCase().includes($('filter').value.toLowerCase())));else contacts()};
 $('tabs').onclick=e=>{if(!e.target.dataset.tab)return;tab=e.target.dataset.tab;for(const b of $('tabs').children)b.classList.toggle('selected',b===e.target);contacts()};
 document.addEventListener('visibilitychange',markRead);
 mobile.addEventListener('change',markRead);
@@ -144,7 +144,7 @@ async function poll(){
  if(active&&oldReads[active]!==reads[active])for(const e of pane.querySelectorAll('[data-mid]'))e.textContent=Number(e.dataset.mid)<=reads[active]?' · ✓✓ Read':' · ✓ Sent';
  if(nearEnd||s.messages.some(m=>m.From===me.ID&&m.To===active))scrollEnd();
  controls();if(view==='chats')contacts();if(view==='calls')showCalls();if(!$('profilePanel').hidden)refreshProfileFiles();markRead();
- if(recording&&unavailable[recording.to])stopRecording(false);
+ if(active&&unavailable[active])cancelRecording();
  if(call&&unavailable[call.to])hang(false);
  for(const sig of s.signals||[])if(!unavailable[sig.from])await incoming(sig.from,sig.data);
  }catch(e){
@@ -160,7 +160,8 @@ async function send(file,voice=false,expectedTo=active){
  if(!file&&active===to&&text===$('textbox').value)$('textbox').value='';
  }finally{sending=false;$('send').disabled=false}
 }
-let recording=null;
+let recording=null, recordingRequest=0;
+function cancelRecording(){recordingRequest++;if(recording)stopRecording(false)}
 function stopRecording(sendIt){
  const r=recording;if(!r)return;
  r.send=sendIt;r.recorder.stop();recording=null;
@@ -170,10 +171,10 @@ function stopRecording(sendIt){
 async function startRecording(){
  if(recording||sending||!active)return;
  if(!navigator.mediaDevices?.getUserMedia||typeof MediaRecorder==='undefined'){note('Voice recording is not supported in this browser');return}
- const to=active;let stream,context;
+ const to=active,request=++recordingRequest;let stream,context;
  try{
   stream=await navigator.mediaDevices.getUserMedia({audio:true});
-  if(to!==active||unavailable[to]){stream.getTracks().forEach(t=>t.stop());return}
+  if(request!==recordingRequest||to!==active||unavailable[to]||view!=='chats'||!isOpen()){stream.getTracks().forEach(t=>t.stop());return}
   const options=MediaRecorder.isTypeSupported('audio/webm;codecs=opus')?{mimeType:'audio/webm;codecs=opus'}:MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')?{mimeType:'audio/ogg;codecs=opus'}:null;
   if(!options)throw Error('This browser cannot record a supported voice format');
   const recorder=new MediaRecorder(stream,options),chunks=[];
@@ -195,11 +196,11 @@ async function startRecording(){
 $('recordVoice').onclick=startRecording;
 $('discardVoice').onclick=()=>stopRecording(false);
 $('sendVoice').onclick=()=>stopRecording(true);
-addEventListener('beforeunload',()=>{if(recording)stopRecording(false);for(const u of audioURLs)URL.revokeObjectURL(u)});
+addEventListener('beforeunload',()=>{cancelRecording();for(const u of audioURLs)URL.revokeObjectURL(u)});
 function clearReply(){replyTarget=0;$('replyPreview').hidden=true;$('replyText').textContent=''}
 $('cancelReply').onclick=clearReply;
 function changeView(next){
- view=next;$('app').classList.remove('open');$('filter').value='';
+ cancelRecording();view=next;$('app').classList.remove('open');$('filter').value='';
  $('list').hidden=next!=='chats';$('tabs').hidden=next!=='chats';$('hint').hidden=true;
  $('directory').hidden=next!=='contacts';$('callList').hidden=next!=='calls';
  document.querySelector('aside .pad h1').textContent=({chats:'Chats',calls:'Calls',contacts:'Contacts'})[next];
@@ -299,6 +300,7 @@ $('closeKeys').onclick=()=>$('keys').close();$('keys').onclose=()=>{$('token').v
 let call=null;
 function signal(c,data){return api('signal?to='+c.to,JSON.stringify({...data,id:c.id}))}
 function start(to,id,video,offer){
+ cancelRecording();
  const c={to,id,video,offer};call=c;
  $('status').textContent=(offer?'Incoming ':'Calling ')+people[to].Name+(video?' · video':' · voice');
  $('answer').hidden=!offer;$('remote').hidden=!video;$('mute').hidden=true;$('mute').textContent='Mute';$('call').showModal();

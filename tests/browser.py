@@ -100,9 +100,35 @@ with sync_playwright() as p:
     res=a.request.post(url+'/v21.0/10001/messages',headers={'Authorization':'Bearer '+key},data={'messaging_product':'whatsapp','type':'text','to':'10002','text':{'body':'API reply'}})
     assert res.ok,(res.status,res.text())
     expect(b.locator('#stream')).to_contain_text('API reply')
+    a.evaluate("""() => {
+      const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia = async constraints => {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        return real(constraints);
+      };
+    }""")
+    a.click('#recordVoice')
+    a.click('#navCalls')
+    a.wait_for_timeout(1800)
+    expect(a.locator('#recordBar')).to_be_hidden()
+    a.click('#navChats')
+    a.click('#list button')
     a.click('#recordVoice')
     expect(a.locator('#recordBar')).to_be_visible()
     a.wait_for_timeout(1200)
+    b.fill('#textbox','Message during recording')
+    b.click('#send')
+    expect(a.locator('#stream')).to_contain_text('Message during recording')
+    expect(a.locator('#recordBar')).to_be_visible()
+    expect(a.locator('#bar')).to_be_hidden()
+    a.click('#navCalls')
+    expect(a.locator('#recordBar')).to_be_hidden()
+    a.wait_for_timeout(300)
+    expect(b.get_by_role('button',name='▶ Play voice note')).to_have_count(0)
+    a.click('#navChats')
+    a.click('#list button')
+    a.click('#recordVoice')
+    expect(a.locator('#recordBar')).to_be_visible()
     a.click('#discardVoice')
     expect(a.locator('#recordBar')).to_be_hidden()
     a.click('#recordVoice')
