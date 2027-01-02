@@ -31,17 +31,17 @@ function contacts(){
  const term=$('filter').value.trim().toLowerCase();
  const matches=new Set();
  if(term)for(const m of historyList)if(m.Text.toLowerCase().includes(term))matches.add(m.From===me.ID?m.To:m.From);
- const users=Object.values(people).filter(u=>u.ID!==me.ID).sort((a,b)=>(latest[b.ID]?.ID||0)-(latest[a.ID]?.ID||0));
+ const users=Object.values(people).filter(u=>u.ID!==me.ID).sort((a,b)=>Number(!!threads[b.ID]?.Pinned)-Number(!!threads[a.ID]?.Pinned)||(latest[b.ID]?.ID||0)-(latest[a.ID]?.ID||0));
  let shown=0;
  for(const u of users){
  const id=u.ID,unread=counts[id]||0,t=threads[id]||{};
  if(term&&!u.Name.toLowerCase().includes(term)&&!matches.has(id)&&!id.includes(term))continue;
- if(tab==='unread'&&!unread||['follow','done'].includes(tab)&&t.Status!==tab)continue;
+ if(tab==='unread'&&!unread||['follow','done'].includes(tab)&&t.Status!==tab||tab==='due'&&(!t.FollowUp||Date.parse(t.FollowUp)>Date.now()||t.Status==='done'))continue;
  const btn=el('button','',active===id?'active':''),title=el('span',u.Name,'grow');
  const last=latest[id],tail=el('div','');
  title.append(el('small',t.Blocked?'Blocked':last?((last.From===me.ID?'You · ':'')+(last.Text||last.File.toUpperCase())):(u.Business?'Business':'Personal')+' · '+id));
  if(last)tail.append(el('time',day(last.Time)===day(Date.now())?clock(last.Time):day(last.Time)));
- if(unread)tail.append(el('b',unread,'count'));else if(label(t.Status))tail.append(el('b',label(t.Status),'label'));
+ if(unread)tail.append(el('b',unread,'count'));else if(t.FollowUp&&Date.parse(t.FollowUp)<=Date.now()&&t.Status!=='done')tail.append(el('b','Due','label'));else if(t.Pinned||label(t.Status))tail.append(el('b',(t.Pinned?'Pinned · ':'')+label(t.Status),'label'));
  btn.append(el('b',Array.from(u.Name)[0].toUpperCase(),'avatar tone'+id%4),title,tail);
  btn.onclick=()=>openChat(id);fragment.append(btn);shown++;
  }
@@ -100,8 +100,8 @@ async function poll(){
  if(s.idle)return;
  if(me&&me.ID!==s.me.ID){location.reload();return}
  if(!me){me=s.me;$('login').hidden=true;$('app').hidden=false;$('who').textContent=me.Name;$('role').textContent=(me.Business?'Business':'Personal')+' · '+me.ID;
- for(const k of ['settings','quick','workflow'])$(k).hidden=!me.Business;
- for(const b of $('tabs').querySelectorAll('[data-tab="follow"],[data-tab="done"]'))b.hidden=!me.Business;
+ for(const k of ['settings','quick','workflow','businessNotes'])$(k).hidden=!me.Business;
+ for(const b of $('tabs').querySelectorAll('[data-tab="follow"],[data-tab="due"],[data-tab="done"]'))b.hidden=!me.Business;
  }
  const previous=threads,oldReads=reads;
  threads=s.threads;reads=s.reads;unavailable=s.unavailable;replies=s.replies||[];
@@ -132,7 +132,20 @@ async function send(file){
 }
 $('send').onclick=()=>send();$('textbox').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)send()};
 $('attach').onclick=()=>$('file').click();$('file').onchange=()=>{const f=$('file').files[0];$('file').value='';if(f)send(f)};
-$('more').onclick=()=>$('options').showModal();
+$('more').onclick=()=>{
+ const t=threads[active]||{};$('customerNote').value=t.Notes||'';
+ const d=t.FollowUp?new Date(t.FollowUp):null;
+ $('followUp').value=d&&!isNaN(d)?new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16):'';
+ $('pinChat').checked=!!t.Pinned;$('options').showModal()
+};
+$('saveDetails').onclick=async()=>{
+ const id=active,raw=$('followUp').value;
+ if(raw&&isNaN(new Date(raw))){note('Choose a valid date and time');return}
+ $('saveDetails').disabled=true;
+ try{await sendChange(id,{Notes:$('customerNote').value,FollowUp:raw?new Date(raw).toISOString():'',Pinned:$('pinChat').checked});$('options').close();note('Details saved')}
+ finally{$('saveDetails').disabled=false}
+};
+
 $('block').onclick=async()=>{await sendChange(active,{Blocked:!threads[active].Blocked});$('options').close()};
 $('stage').onchange=async()=>{await sendChange(active,{Status:$('stage').value});$('options').close()};
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();

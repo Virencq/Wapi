@@ -200,11 +200,14 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		var change struct {
-			Read    int
-			Blocked *bool
-			Status  *string
+			Read     int
+			Blocked  *bool
+			Status   *string
+			Notes    *string
+			FollowUp *string
+			Pinned   *bool
 		}
-		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&change) != nil {
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&change) != nil {
 			fail(w, 400, "Invalid conversation update")
 			return
 		}
@@ -219,6 +222,32 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		if change.Blocked != nil {
 			t.Blocked = *change.Blocked
+		}
+		if change.Notes != nil || change.FollowUp != nil || change.Pinned != nil {
+			if !me.Business {
+				fail(w, 403, "Business only")
+				return
+			}
+			if change.Notes != nil {
+				if len([]rune(*change.Notes)) > 2000 {
+					fail(w, 400, "Note too long")
+					return
+				}
+				t.Notes = *change.Notes
+			}
+			if change.FollowUp != nil {
+				v := strings.TrimSpace(*change.FollowUp)
+				if v != "" {
+					if _, err := time.Parse(time.RFC3339, v); err != nil {
+						fail(w, 400, "Invalid follow-up date")
+						return
+					}
+				}
+				t.FollowUp = v
+			}
+			if change.Pinned != nil {
+				t.Pinned = *change.Pinned
+			}
 		}
 		if change.Status != nil {
 			if !me.Business {

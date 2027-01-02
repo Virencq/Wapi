@@ -19,9 +19,12 @@ type accountRecord struct {
 	Hash           []byte
 }
 type thread struct {
-	Read    int
-	Blocked bool
-	Status  string
+	Read     int
+	Blocked  bool
+	Status   string
+	Notes    string
+	FollowUp string
+	Pinned   bool
 }
 type record struct {
 	Message message

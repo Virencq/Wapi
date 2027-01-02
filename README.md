@@ -24,6 +24,10 @@ This small embedded HTML and JavaScript client uses a local Go server and a bbol
 
 Browser regression test with Python Playwright and Chromium installed: start a fresh empty web workspace and run python tests/browser.py. Set CHROMIUM to a custom Chromium executable if necessary. SIGNAL_ONLY=1 tests offer/answer and hang-up without asserting media transport.
 
+## Business inbox tools
+
+Business accounts can pin a conversation, save private customer notes, and set a follow-up date in the conversation options menu. The Due filter shows follow-ups whose time has passed, excluding conversations marked Done. Dates are displayed in the browser's local timezone. These are local pilot features, not shared team notes or notifications. All local data remains unencrypted and is for fictional testing only.
+
 ## Windows PC
 
 Install Git, Go 1.24 or newer and Flutter stable with Dart 3.11.1 or newer.

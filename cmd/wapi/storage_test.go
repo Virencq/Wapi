@@ -45,6 +45,9 @@ func TestWebPersistence(t *testing.T) {
 	request(t, p, a, "POST", "/app/replies", `["Private draft"]`, 200)
 	request(t, p, b, "POST", "/app/replies", `["wrong"]`, 403)
 	request(t, p, b, "POST", "/app/thread?to=10001", `{"Status":"done"}`, 403)
+	request(t, p, b, "POST", "/app/thread?to=10001", `{"Notes":"intrusion"}`, 403)
+	request(t, p, a, "POST", "/app/thread?to=10002", `{"Notes":"Private quotation","Pinned":true,"FollowUp":"2027-01-03T10:00:00Z"}`, 200)
+	request(t, p, a, "POST", "/app/thread?to=10002", `{"FollowUp":"bad"}`, 400)
 	request(t, p, b, "POST", "/app/send?to=10001", "नमस्ते", 200)
 	request(t, p, a, "POST", "/app/thread?to=10002", `{"Read":1,"Status":"follow"}`, 200)
 	file := "%PDF-1.4\n"
@@ -65,13 +68,16 @@ func TestWebPersistence(t *testing.T) {
 	a, b = login("login", shop), login("login", buyer)
 	token := p.people["10001"].token
 	state := request(t, p, b, "GET", "/app/state", "", 200)
-	for _, s := range []string{"Private draft", token, "follow", "test-pass"} {
+	for _, s := range []string{"Private draft", "Private quotation", token, "follow", "test-pass"} {
 		if bytes.Contains(state.Body.Bytes(), []byte(s)) {
 			t.Fatal("private info exposed")
 		}
 	}
 	if !bytes.Contains(state.Body.Bytes(), []byte("नमस्ते")) {
 		t.Fatal("lost message")
+	}
+	if p.threads["10001:10002"].Notes != "Private quotation" || !p.threads["10001:10002"].Pinned || p.threads["10001:10002"].FollowUp != "2027-01-03T10:00:00Z" {
+		t.Fatal("private details lost")
 	}
 	if p.threads["10001:10002"].Read != 1 || p.threads["10001:10002"].Status != "follow" || p.replies["10001"][0] != "Private draft" {
 		t.Fatal("lost workflow")

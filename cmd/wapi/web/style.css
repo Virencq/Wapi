@@ -73,3 +73,5 @@ dialog{box-shadow:0 22px 90px #142d3150;border:1px solid #edf2f0}
  #textbox{padding:12px}
  #login{padding:25px;margin:18px auto}
 }
+
+#businessNotes label{display:block;font-size:13px;font-weight:600;margin-top:12px}#businessNotes .pinlabel{display:flex;align-items:center;gap:8px;font-weight:400}#businessNotes input[type=checkbox]{width:auto;margin:0}#businessNotes textarea{resize:vertical;min-height:84px}
