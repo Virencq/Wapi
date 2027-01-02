@@ -143,3 +143,13 @@ html[data-theme=dark] .missed{color:#ff9c99}
 html[data-theme=dark] #top #audio,html[data-theme=dark] #top #video{background:#285346;color:#dcfff0}
 html[data-theme=dark] .bubble small,html[data-theme=dark] #list small,html[data-theme=dark] #list time,html[data-theme=dark] small{color:#b6cbc4}
 html[data-theme=dark] .day{color:#e5f4ee}
+#recordBar{display:flex;align-items:center;gap:12px;background:#fbfdfc;padding:12px 20px;border-top:1px solid #e4ebea}
+#recordBar canvas{flex:1;min-width:40px;max-width:240px}
+.recordDot{width:10px;height:10px;background:#db5256;border-radius:50%;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.35}}
+#recordTime{font-variant-numeric:tabular-nums;font-size:13px}
+#recordVoice{font-size:18px}
+.voice-message audio{width:min(260px,60vw);height:36px}
+.voice-play{background:transparent!important;padding:8px!important;color:inherit!important}
+html[data-theme=dark] #recordBar{background:#1c2c2a;border-color:#30413f}
+@media(max-width:760px){#recordBar{padding:8px;gap:6px}#recordBar button{font-size:12px;padding:9px}#recordBar canvas{width:60px}}

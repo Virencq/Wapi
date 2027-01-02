@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/pbkdf2"
@@ -94,7 +95,7 @@ func runWeb() {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; media-src 'self' blob:")
 		mux.ServeHTTP(w, r)
 	})}
 	log.Print("Wapi test workspace http://127.0.0.1:8080 — test data only")
@@ -429,6 +430,21 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 			ext := map[string]string{"image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf"}[http.DetectContentType(b)]
+			if q.Get("voice") == "1" {
+				ext = ""
+				if len(b) <= 2<<20 && len(b) >= 4 {
+					if bytes.Equal(b[:4], []byte{0x1a, 0x45, 0xdf, 0xa3}) {
+						ext = "webm"
+					}
+					if bytes.Equal(b[:4], []byte("OggS")) {
+						ext = "ogg"
+					}
+				}
+				if ext == "" {
+					fail(w, 415, "Unsupported voice note or file exceeds 2 MiB")
+					return
+				}
+			}
 			if ext == "" {
 				fail(w, 415, "Choose PDF, JPEG or PNG")
 				return

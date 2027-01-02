@@ -52,6 +52,9 @@ func TestWebPersistence(t *testing.T) {
 	request(t, p, a, "POST", "/app/thread?to=10002", `{"Read":1,"Status":"follow"}`, 200)
 	file := "%PDF-1.4\n"
 	request(t, p, a, "POST", "/app/send?to=10002&file", file, 200)
+	voice := string([]byte{0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3})
+	request(t, p, a, "POST", "/app/send?to=10002&file&voice=1", voice, 200)
+	request(t, p, a, "POST", "/app/send?to=10002&file&voice=1", file, 415)
 	if len(p.files) != 0 {
 		t.Fatal("persistent mode retained attachments")
 	}
@@ -85,8 +88,12 @@ func TestWebPersistence(t *testing.T) {
 	if request(t, p, b, "GET", "/app/file?id=2", "", 200).Body.String() != file {
 		t.Fatal("lost attachment")
 	}
+	if request(t, p, b, "GET", "/app/file?id=3", "", 200).Body.String() != voice {
+		t.Fatal("voice note lost")
+	}
 	third := login("signup", `{"Name":"Other","Password":"demo-pass"}`)
 	request(t, p, third, "GET", "/app/file?id=2", "", 404)
+	request(t, p, third, "GET", "/app/file?id=3", "", 404)
 	request(t, p, third, "POST", "/app/send?to=10001&reply=1", "No", 403)
 	request(t, p, a, "POST", "/app/send?to=10002", "No", 403)
 	request(t, p, a, "POST", "/app/signal?to=10002", "{}", 403)

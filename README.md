@@ -30,7 +30,7 @@ Business accounts can pin a conversation, save private customer notes, and set a
 
 ## Browser controls
 
-The local pilot includes a navigation rail, local dark-mode preference, emoji picker, drag-and-drop file upload and replies to messages in the same conversation. Chats show sent and read states. Calls show elapsed time after a connection. Calls and Contacts have local screens with redial and missed call history. Business accounts have a customer profile panel with private notes, follow-up time, shared files and recent calls. Call history stores signalling events, not guaranteed network delivery or verified call duration. Call audio and video still require end-to-end device testing. Voice notes remain under development.
+The local pilot includes a navigation rail, local dark-mode preference, emoji picker, drag-and-drop file upload and replies to messages in the same conversation. Chats show sent and read states. Calls show elapsed time after a connection. Calls and Contacts have local screens with redial and missed call history. Business accounts have a customer profile panel with private notes, follow-up time, shared files and recent calls. Call history stores signalling events, not guaranteed network delivery or verified call duration. Call audio and video still require end-to-end device testing. Voice notes can be recorded and played in supported browsers using microphone permission. The live waveform shows input while recording. A note is limited to 60 seconds and 2 MiB. Voice notes are available within the local pilot only and are not sent via the WACRM test bridge.
 
 ## Windows PC
 

@@ -36,11 +36,12 @@
 <div id=empty><div class=empty-icon><svg viewBox="0 0 48 48" aria-hidden=true><path d="M9 10h30a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H21l-9 6v-6H9a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4Z"></path><path d="M14 19h20M14 26h14"></path></svg></div><h1>Every conversation, in one place</h1><p>Select a chat to pick up where you left off.</p></div>
 <div id=stream hidden></div>
 <div id=unavailable hidden>Messaging unavailable</div>
+<div id=recordBar hidden><span class=recordDot></span><span id=recordTime>00:00</span><canvas id=wave width=240 height=35 aria-label="Microphone audio level"></canvas><button id=discardVoice>Cancel</button><button id=sendVoice class=primary>Send voice note</button></div>
 <div id=replyPreview hidden><span id=replyText></span><button id=cancelReply aria-label="Cancel reply">✕</button></div>
 <footer id=bar hidden><input type=file id=file hidden accept="image/png,image/jpeg,application/pdf">
 <button id=attach aria-label="Attach file" title="JPEG, PNG or PDF up to 8 MiB">＋</button>
 <button id=quick title="Quick replies" aria-label="Quick replies"><svg viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg></button>
-<button id=emoji aria-label="Emoji" title="Emoji">☺</button><input class=grow id=textbox placeholder="Type a message" aria-label="Message" maxlength=4096 autocomplete=off><button class=primary id=send>Send</button></footer>
+<button id=recordVoice aria-label="Record voice note" title="Record voice note">🎙</button><button id=emoji aria-label="Emoji" title="Emoji">☺</button><input class=grow id=textbox placeholder="Type a message" aria-label="Message" maxlength=4096 autocomplete=off><button class=primary id=send>Send</button></footer>
 </section><aside id=profilePanel hidden><header><h2 class=grow>Customer profile</h2><button id=profileClose aria-label="Close profile">✕</button></header><div class=profileBody><div class=profileIdentity><b id=profileAvatar class=avatar></b><h2 id=profileName></h2><small id=profileId></small></div><h3>Notes and follow-up</h3><label>Private notes<textarea id=profileNote rows=4 maxlength=2000></textarea></label><label>Next follow-up<input type=datetime-local id=profileFollow></label><div class=row><button id=profileSave class=primary>Save</button><button id=profilePin>Pin chat</button></div><h3>Shared files</h3><div id=sharedFiles></div><h3>Recent calls</h3><div id=profileCalls></div></div></aside></main>
 <dialog id=appSettings><h2>Settings</h2><p>Personalise your workspace.</p><button id=theme>Dark mode</button><button id=settings>Business API</button><button data-close>Close</button></dialog>
 <dialog id=emojis><h2>Emoji</h2><div id=emojiGrid></div><button data-close>Close</button></dialog>
