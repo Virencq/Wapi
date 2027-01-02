@@ -19,7 +19,7 @@ $('login').onsubmit=async e=>{
 };
 $('exit').onclick=async()=>{hang();await api('logout','');location.reload()};
 function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
-let threads={},reads={},unavailable={},replies=[],version=0,tab='all',sending=false;
+let threads={},reads={},unavailable={},replies=[],version=0,tab='all',sending=false,view='chats',callHistory=[];
 const latest={},counts={},dated={},drafts={},pendingRead={};
 let replyTarget=0;
 const mobile=matchMedia('(max-width:760px)');
@@ -28,6 +28,7 @@ const clock=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit
 const day=t=>new Date(t).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'});
 const label=s=>({follow:'Follow-up',done:'Done'})[s]||'';
 function contacts(){
+ if(view!=='chats')return;
  const fragment=document.createDocumentFragment();
  const term=$('filter').value.trim().toLowerCase();
  const matches=new Set();
@@ -71,6 +72,8 @@ function openChat(id){
  active=id;clearReply();$('textbox').value=drafts[id]||'';$('app').classList.add('open');$('empty').hidden=true;
  $('top').hidden=$('stream').hidden=false;
  $('peer').textContent=$('threadTitle').textContent=people[id].Name;
+ $('profileOpen').hidden=!me.Business;
+ if(!$('profilePanel').hidden)showProfile();
  $('badge').textContent=Array.from(people[id].Name)[0].toUpperCase();$('badge').className='avatar tone'+id%4;
  controls();$('stream').replaceChildren();dated.last=null;
  historyList.forEach(render);scrollEnd();contacts();markRead();
@@ -97,7 +100,7 @@ function render(m){
  if(mine){const status=el('span',m.ID<=reads[active]?' · ✓✓ Read':' · ✓ Sent');status.dataset.mid=m.ID;stamp.append(status)}
  b.append(stamp);$('stream').append(b);
 }
-$('back').onclick=()=>$('app').classList.remove('open');$('filter').oninput=contacts;
+$('back').onclick=()=>$('app').classList.remove('open');$('filter').oninput=()=>{if(view==='contacts')directory();else if(view==='calls')callRows($('callList'),callHistory.filter(c=>(people[c.from===me.ID?c.to:c.from]?.Name||'').toLowerCase().includes($('filter').value.toLowerCase())));else contacts()};
 $('tabs').onclick=e=>{if(!e.target.dataset.tab)return;tab=e.target.dataset.tab;for(const b of $('tabs').children)b.classList.toggle('selected',b===e.target);contacts()};
 document.addEventListener('visibilitychange',markRead);
 mobile.addEventListener('change',markRead);
@@ -106,7 +109,7 @@ async function poll(){
  try{
  const s=await api('state?since='+cursor+'&version='+version);
  $('link').textContent='Local pilot';
- if(s.idle)return;
+ if(s.idle){if(view==='calls')await showCalls();return;}
  if(me&&me.ID!==s.me.ID){location.reload();return}
  if(!me){me=s.me;$('login').hidden=true;$('app').hidden=false;$('who').textContent=me.Name;$('role').textContent=(me.Business?'Business':'Personal')+' · '+me.ID;
  for(const k of ['settings','quick','workflow','businessNotes'])$(k).hidden=!me.Business;
@@ -124,7 +127,7 @@ async function poll(){
  for(const id of Object.keys(threads))if(previous[id]&&previous[id].Read!==threads[id].Read)counts[id]=historyList.filter(m=>m.From===id&&m.ID>threads[id].Read).length;
  if(active&&oldReads[active]!==reads[active])for(const e of pane.querySelectorAll('[data-mid]'))e.textContent=Number(e.dataset.mid)<=reads[active]?' · ✓✓ Read':' · ✓ Sent';
  if(nearEnd||s.messages.some(m=>m.From===me.ID&&m.To===active))scrollEnd();
- controls();contacts();markRead();
+ controls();if(view==='chats')contacts();if(view==='calls')showCalls();if(!$('profilePanel').hidden)refreshProfileFiles();markRead();
  if(call&&unavailable[call.to])hang(false);
  for(const sig of s.signals||[])if(!unavailable[sig.from])await incoming(sig.from,sig.data);
  }catch(e){
@@ -142,9 +145,44 @@ async function send(file){
 }
 function clearReply(){replyTarget=0;$('replyPreview').hidden=true;$('replyText').textContent=''}
 $('cancelReply').onclick=clearReply;
-$('navChats').onclick=()=>{$('app').classList.remove('open');$('filter').focus()};
-$('navContacts').onclick=()=>{$('app').classList.remove('open');$('filter').value='';contacts();$('filter').focus()};
-$('navCalls').onclick=()=>note('Select a conversation and use the voice or video button to call.');
+function changeView(next){
+ view=next;$('app').classList.remove('open');$('filter').value='';
+ $('list').hidden=next!=='chats';$('tabs').hidden=next!=='chats';$('hint').hidden=true;
+ $('directory').hidden=next!=='contacts';$('callList').hidden=next!=='calls';
+ document.querySelector('aside .pad h1').textContent=({chats:'Chats',calls:'Calls',contacts:'Contacts'})[next];
+ for(const name of ['Chats','Calls','Contacts'])$('nav'+name).classList.toggle('selected',name.toLowerCase()===next);
+ if(next==='chats')contacts();else if(next==='contacts')directory();else showCalls();
+}
+function directory(){
+ const q=$('filter').value.toLowerCase();$('directory').replaceChildren();
+ for(const u of Object.values(people).filter(u=>u.ID!==me.ID&&u.Name.toLowerCase().includes(q)).sort((a,b)=>a.Name.localeCompare(b.Name))){
+ const b=el('button','', 'directory-item');b.append(el('b',Array.from(u.Name)[0].toUpperCase(),'avatar tone'+u.ID%4));
+ const details=el('span',u.Name,'grow');details.append(el('small',(u.Business?'Business':'Personal')+' · '+u.ID));b.append(details);
+ b.onclick=()=>{changeView('chats');openChat(u.ID)};$('directory').append(b);
+ }
+ if(!$('directory').children.length)$('directory').append(el('p','No contacts found.','pad'));
+}
+async function getCalls(){callHistory=await api('calls');return callHistory}
+function callRows(container,items){
+ container.replaceChildren();
+ items.sort((a,b)=>b.started.localeCompare(a.started));
+ for(const c of items){
+ const peer=c.from===me.ID?c.to:c.from,u=people[peer];if(!u)continue;
+ const row=el('div','','call-row'),who=el('div','','grow');
+ const title=el('b',u.Name);who.append(title);
+ const label=c.missed?'Missed':c.connected?'Connected':c.answered?'Answered':'Unanswered';
+ const details=el('small',label+' · '+(c.video?'Video':'Voice')+' · '+new Date(c.started).toLocaleString());if(c.missed)details.className='missed';
+ who.append(details);
+ const redial=el('button',c.video?'Video':'Call');redial.disabled=!!unavailable[peer];redial.setAttribute('aria-label','Redial '+u.Name);
+ redial.onclick=()=>{changeView('chats');openChat(peer);connect(start(peer,crypto.randomUUID(),c.video))};
+ row.append(el('b',Array.from(u.Name)[0].toUpperCase(),'avatar tone'+peer%4),who,redial);container.append(row);
+ }
+ if(!container.children.length)container.append(el('p','No calls yet.','empty-list'));
+}
+async function showCalls(){const rows=await getCalls();if(view==='calls')callRows($('callList'),rows)}
+$('navChats').onclick=()=>changeView('chats');
+$('navContacts').onclick=()=>changeView('contacts');
+$('navCalls').onclick=()=>changeView('calls');
 $('navSettings').onclick=()=>{$('settings').hidden=!me.Business;$('appSettings').showModal()};
 $('settings').addEventListener('click',()=>$('appSettings').close());
 function applyTheme(dark){document.documentElement.dataset.theme=dark?'dark':'light';$('theme').textContent=dark?'Switch to light mode':'Switch to dark mode'}
@@ -229,7 +267,7 @@ async function connect(c){
  pc.ontrack=e=>{if(call===c)$('remote').srcObject=e.streams[0]};
  pc.onconnectionstatechange=()=>{
  if(call!==c)return;
- if(pc.connectionState==='connected'){clearTimeout(c.timeout);$('status').textContent='Connected · '+people[c.to].Name;const startTime=Date.now();clearInterval(c.clock);const tick=()=>{const seconds=Math.floor((Date.now()-startTime)/1000);$('callTime').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')};tick();c.clock=setInterval(tick,1000)}
+ if(pc.connectionState==='connected'){signal(c,{connected:true}).catch(()=>{});clearTimeout(c.timeout);$('status').textContent='Connected · '+people[c.to].Name;const startTime=Date.now();clearInterval(c.clock);const tick=()=>{const seconds=Math.floor((Date.now()-startTime)/1000);$('callTime').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')};tick();c.clock=setInterval(tick,1000)}
  if(['failed','disconnected'].includes(pc.connectionState))hang();
  };
  if(c.offer)await pc.setRemoteDescription(c.offer);
@@ -251,6 +289,33 @@ async function incoming(from,d){
  if(call===c&&c.pc.connectionState!=='connected')$('status').textContent='Connecting · '+people[from].Name;
  }
 }
+async function showProfile(){
+ if(!me.Business||!active)return;
+ const u=people[active],t=threads[active]||{};
+ $('profilePanel').hidden=false;$('app').classList.add('profile-open');
+ $('profileName').textContent=u.Name;$('profileId').textContent=(u.Business?'Business':'Personal')+' · '+u.ID;
+ $('profileAvatar').textContent=Array.from(u.Name)[0].toUpperCase();
+ $('profileNote').value=t.Notes||'';
+ const d=t.FollowUp?new Date(t.FollowUp):null;
+ $('profileFollow').value=d&&!isNaN(d)?new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16):'';
+ $('profilePin').textContent=t.Pinned?'Unpin chat':'Pin chat';refreshProfileFiles();
+ const id=active;const rows=await getCalls();if(id===active&&!$('profilePanel').hidden)callRows($('profileCalls'),rows.filter(c=>c.from===id||c.to===id))
+}
+function refreshProfileFiles(){
+ const box=$('sharedFiles');box.replaceChildren();
+ for(const m of historyList.filter(m=>m.File&&(m.From===active||m.To===active)).slice(-10).reverse()){
+ const b=el('button',m.File.toUpperCase()+' · '+day(m.Time),'file-row');
+ b.onclick=async()=>{const a=el('a','');a.download='wapi.'+m.File;a.href=URL.createObjectURL(await api('file?id='+m.ID));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};box.append(b)
+ }
+ if(!box.children.length)box.append(el('p','No shared files yet.','empty-list'))
+}
+$('profileOpen').onclick=showProfile;
+$('profileClose').onclick=()=>{$('profilePanel').hidden=true;$('app').classList.remove('profile-open')};
+$('profileSave').onclick=async()=>{
+ const id=active,raw=$('profileFollow').value;if(raw&&isNaN(new Date(raw))){note('Choose a valid date and time');return}
+ $('profileSave').disabled=true;try{await sendChange(id,{Notes:$('profileNote').value,FollowUp:raw?new Date(raw).toISOString():''});note('Customer details saved')}finally{$('profileSave').disabled=false}
+};
+$('profilePin').onclick=async()=>{const id=active;await sendChange(id,{Pinned:!threads[id].Pinned});note('Conversation updated')};
 $('audio').onclick=()=>connect(start(active,crypto.randomUUID(),false));
 $('video').onclick=()=>connect(start(active,crypto.randomUUID(),true));
 $('answer').onclick=()=>connect(call);$('end').onclick=()=>hang();$('call').oncancel=()=>hang();

@@ -30,7 +30,7 @@ Business accounts can pin a conversation, save private customer notes, and set a
 
 ## Browser controls
 
-The local pilot includes a navigation rail, local dark-mode preference, emoji picker, drag-and-drop file upload and replies to messages in the same conversation. Chats show sent and read states. Calls show elapsed time after a connection. Voice recording, call history and a customer profile side panel remain under development. Calls, Contacts and Settings navigation is available in the local interface, but call history is not stored.
+The local pilot includes a navigation rail, local dark-mode preference, emoji picker, drag-and-drop file upload and replies to messages in the same conversation. Chats show sent and read states. Calls show elapsed time after a connection. Calls and Contacts have local screens with redial and missed call history. Business accounts have a customer profile panel with private notes, follow-up time, shared files and recent calls. Call history stores signalling events, not guaranteed network delivery or verified call duration. Call audio and video still require end-to-end device testing. Voice notes remain under development.
 
 ## Windows PC
 

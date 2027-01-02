@@ -39,6 +39,7 @@ type workspace struct {
 	updates map[string]*update
 	threads map[string]thread
 	replies map[string][]string
+	calls   map[string]callEntry
 }
 
 func (p *pilot) watch(id string) *update {
@@ -62,7 +63,7 @@ func (p *pilot) open(path string) error {
 	}
 	p.db = db
 	err = db.Update(func(tx *bolt.Tx) error {
-		for _, name := range []string{"accounts", "messages", "files", "threads", "replies"} {
+		for _, name := range []string{"accounts", "messages", "files", "threads", "replies", "calls"} {
 			b, err := tx.CreateBucketIfNotExists([]byte(name))
 			if err != nil {
 				return err
@@ -92,6 +93,12 @@ func (p *pilot) open(path string) error {
 						return err
 					}
 					p.threads[string(k)] = t
+				case "calls":
+					var c callEntry
+					if json.Unmarshal(v, &c) != nil || c.ID != string(k) {
+						return errors.New("invalid call data")
+					}
+					p.calls[c.ID] = c
 				case "replies":
 					var a []string
 					if err := json.Unmarshal(v, &a); err != nil {

@@ -121,3 +121,25 @@ html[data-theme=dark] #top button,html[data-theme=dark] #bar button:not(.primary
 }
 
 .rail button svg{margin:auto;width:20px;height:20px}#notice,.day{flex-shrink:0}#emoji{font-size:20px;line-height:1}
+#directory,#callList{overflow:auto;flex:1;padding:4px 10px 20px}
+.directory-item,.call-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 10px;background:transparent;color:inherit}
+.directory-item small,.call-row small{margin-top:4px}
+.call-row button{flex-shrink:0}
+.missed{color:#b23d40}
+.empty-list{font-size:13px;color:#718681;padding:14px 0}
+.rail button.selected{background:#d8eee7;color:#087665}
+.rail button:first-child:not(.selected){background:transparent;color:#496762}
+main.profile-open{grid-template-columns:68px minmax(300px,370px) minmax(0,1fr) 310px}
+#profilePanel{border-left:1px solid #e5edeb;background:white;overflow:auto}
+.profileBody{padding:20px}.profileBody h3{font-size:14px;margin:24px 0 10px}.profileBody label{display:block;font-size:13px;color:#536c68;margin:10px 0}.profileBody textarea,.profileBody input{display:block;width:100%;margin-top:6px}.profileIdentity{text-align:center}.profileIdentity .avatar{margin:0 auto 12px;width:60px;height:60px}.profileIdentity small{margin-top:5px}.file-row{width:100%;text-align:left;margin-top:5px}.profileBody .call-row .avatar{display:none}.profileBody .call-row{padding:8px 0}.profileBody .call-row button{padding:8px}
+html[data-theme=dark] #profilePanel{background:#172524;color:#e7f0ed;border-color:#2a3c39}
+html[data-theme=dark] .rail button.selected{background:#31574b;color:#d5f1e7}
+html[data-theme=dark] .rail button:first-child:not(.selected){background:transparent;color:#abc9be}
+html[data-theme=dark] .missed{color:#ff9c99}
+@media(max-width:1100px){main.profile-open{grid-template-columns:68px minmax(300px,370px) minmax(0,1fr)}#profilePanel{position:fixed;right:0;top:0;bottom:0;width:min(90vw,360px);z-index:5;box-shadow:0 0 30px #112c2b40}}
+@media(max-width:760px){main.profile-open{display:block}#profilePanel{width:min(100vw,380px)}}
+#top #audio,#top #video{background:#e3f4ee;color:#087665;border-radius:12px;padding:11px}
+#top #audio:hover,#top #video:hover{background:#ccece0}
+html[data-theme=dark] #top #audio,html[data-theme=dark] #top #video{background:#285346;color:#dcfff0}
+html[data-theme=dark] .bubble small,html[data-theme=dark] #list small,html[data-theme=dark] #list time,html[data-theme=dark] small{color:#b6cbc4}
+html[data-theme=dark] .day{color:#e5f4ee}

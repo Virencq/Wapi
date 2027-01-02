@@ -50,7 +50,7 @@ type pilot struct {
 }
 
 func newPilot() *pilot {
-	return &pilot{hooks: map[string]*hookCheck{}, workspace: workspace{updates: map[string]*update{}, threads: map[string]thread{}, replies: map[string][]string{}}, people: map[string]*person{}, sessions: map[string]session{}, files: map[string][]byte{}, signals: map[string][]json.RawMessage{}, seen: map[string]int{}}
+	return &pilot{hooks: map[string]*hookCheck{}, workspace: workspace{updates: map[string]*update{}, threads: map[string]thread{}, replies: map[string][]string{}, calls: map[string]callEntry{}}, people: map[string]*person{}, sessions: map[string]session{}, files: map[string][]byte{}, signals: map[string][]json.RawMessage{}, seen: map[string]int{}}
 }
 func runWeb() {
 	p := newPilot()
@@ -344,6 +344,8 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		delete(p.signals, id)
 		p.notify(id)
 		reply(w, 200, obj{"version": u.version, "threads": threads, "reads": reads, "unavailable": unavailable, "replies": p.replies[id], "me": me, "people": p.people, "messages": list, "signals": signals, "cursor": len(p.messages)})
+	case "GET /app/calls":
+		reply(w, 200, fmtCalls(p.callList(id, to), id))
 	case "GET /app/file":
 		i, _ := strconv.Atoi(q.Get("id"))
 		if i > 0 && i <= len(p.messages) {
@@ -376,6 +378,9 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			raw, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 65536))
 			if e != nil || !json.Valid(raw) || len(p.signals[to]) >= 25 {
 				fail(w, 400, "Call unavailable")
+				return
+			}
+			if !p.handleSignal(w, id, to, raw) {
 				return
 			}
 			sig, _ := json.Marshal(obj{"from": id, "data": json.RawMessage(raw)})
