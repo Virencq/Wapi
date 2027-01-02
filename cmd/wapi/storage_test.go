@@ -87,11 +87,13 @@ func TestWebPersistence(t *testing.T) {
 	}
 	third := login("signup", `{"Name":"Other","Password":"demo-pass"}`)
 	request(t, p, third, "GET", "/app/file?id=2", "", 404)
+	request(t, p, third, "POST", "/app/send?to=10001&reply=1", "No", 403)
 	request(t, p, a, "POST", "/app/send?to=10002", "No", 403)
 	request(t, p, a, "POST", "/app/signal?to=10002", "{}", 403)
 	msg := `{"messaging_product":"whatsapp","to":"10002","type":"text","text":{"body":"Reply"}}`
 	request(t, p, token, "POST", "/v21.0/10001/messages", msg, 403)
 	request(t, p, b, "POST", "/app/thread?to=10001", `{"Blocked":false}`, 200)
+	request(t, p, a, "POST", "/app/send?to=10002&reply=999", "No", 400)
 	request(t, p, token, "POST", "/v21.0/10001/messages", msg, 200)
 	request(t, p, a, "POST", "/app/rotate", "", 200)
 	request(t, p, token, "POST", "/v21.0/10001/messages", msg, 401)
@@ -142,7 +144,7 @@ func TestLoopbackWebhook(t *testing.T) {
 	p.people["10002"] = &person{ID: "10002", Name: "Customer"}
 	request(t, p, "secret", "POST", "/v21.0/910001/subscribed_apps", "", 200)
 	p.Lock()
-	_, ok := p.post(httptest.NewRecorder(), "10002", "10001", "Hello webhook", "", "", nil)
+	_, ok := p.post(httptest.NewRecorder(), "10002", "10001", "Hello webhook", "", "", nil, 0)
 	p.Unlock()
 	if !ok {
 		t.Fatal("post failed")

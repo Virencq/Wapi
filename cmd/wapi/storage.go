@@ -158,8 +158,8 @@ func (p *pilot) file(i int) []byte {
 func (p *pilot) blocked(a, b string) bool {
 	return p.threads[a+":"+b].Blocked || p.threads[b+":"+a].Blocked
 }
-func (p *pilot) post(w http.ResponseWriter, a, b, text, ext, retry string, blob []byte) (message, bool) {
-	m := message{len(p.messages) + 1, a, b, text, ext, time.Now().UTC().Format(time.RFC3339)}
+func (p *pilot) post(w http.ResponseWriter, a, b, text, ext, retry string, blob []byte, replyTo int) (message, bool) {
+	m := message{ID: len(p.messages) + 1, From: a, To: b, Text: text, File: ext, Time: time.Now().UTC().Format(time.RFC3339), ReplyTo: replyTo}
 	if err := p.save("messages", fileKey(m.ID), record{m, retry}, blob); err != nil {
 		fail(w, 503, "Cannot save message")
 		return message{}, false

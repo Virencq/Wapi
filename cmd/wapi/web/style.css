@@ -75,3 +75,49 @@ dialog{box-shadow:0 22px 90px #142d3150;border:1px solid #edf2f0}
 }
 
 #businessNotes label{display:block;font-size:13px;font-weight:600;margin-top:12px}#businessNotes .pinlabel{display:flex;align-items:center;gap:8px;font-weight:400}#businessNotes input[type=checkbox]{width:auto;margin:0}#businessNotes textarea{resize:vertical;min-height:84px}
+/* Wapi workspace navigation and message tools */
+main{grid-template-columns:68px minmax(300px,370px) minmax(0,1fr)}
+.rail{display:flex;flex-direction:column;gap:10px;padding:16px 7px;background:#f5f8f7;border-right:1px solid #e3ece9}
+.rail button{padding:10px 2px;background:transparent;font-size:21px;color:#496762;border-radius:10px;line-height:1}
+.rail button:first-child{background:#d8eee7;color:#087665}
+.rail button small{font-size:10px;margin-top:5px;color:inherit}
+.rail button:last-child{margin-top:auto}
+.reply-action{float:right;margin:-7px -8px 0 7px;padding:2px 6px;background:transparent;color:#79908a;font-size:15px}
+.quoted{margin:0 0 8px;padding:7px 9px;border-left:3px solid #0a8973;background:#ffffff99;border-radius:6px;white-space:normal;max-width:420px;overflow:hidden;text-overflow:ellipsis}
+#replyPreview{background:#e6f2ed;padding:8px 24px;display:flex;align-items:center;gap:10px;color:#315a51;font-size:13px}
+#replyPreview span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#replyPreview button{padding:5px 9px}
+#emojiGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:16px 0}
+#emojiGrid button{font-size:23px;background:#f3f7f5;padding:10px}
+#stream.dragging{outline:3px dashed #078b78;outline-offset:-10px;background:#e3f5ed}
+#call{text-align:center}
+#call .row{justify-content:center}
+.call-avatar{display:grid;place-items:center;width:78px;height:78px;margin:0 auto 18px;border-radius:50%;background:#dff3ec;color:#087665;font-size:32px}
+#callTime{font-variant-numeric:tabular-nums;color:#55736d;margin-top:8px}
+html[data-theme=dark]{color-scheme:dark}
+html[data-theme=dark] body{background:#111b1c;color:#e7f0ed}
+html[data-theme=dark] main,html[data-theme=dark] aside,html[data-theme=dark] header,html[data-theme=dark] #top,html[data-theme=dark] dialog,html[data-theme=dark] #login{background:#172524;color:#e7f0ed;border-color:#2a3c39}
+html[data-theme=dark] .rail,html[data-theme=dark] header.profile,html[data-theme=dark] #bar{background:#1c2c2a;border-color:#30413f}
+html[data-theme=dark] section{background:#10201d}
+html[data-theme=dark] #list button{background:transparent;color:#e4efec}
+html[data-theme=dark] #list button.active,html[data-theme=dark] #list button:hover{background:#29463d}
+html[data-theme=dark] .bubble{background:#263b36;color:#e9f3ef}
+html[data-theme=dark] .mine{background:#125f4e}
+html[data-theme=dark] .search,html[data-theme=dark] #textbox,html[data-theme=dark] input,html[data-theme=dark] textarea,html[data-theme=dark] select{background:#273a36;color:#e6efec;border-color:#3a514c}
+html[data-theme=dark] button{background:#29423b;color:#c6e3d9}
+html[data-theme=dark] .primary{background:#168871;color:white}
+html[data-theme=dark] #notice{background:#4a3c1b;color:#f3dfac}
+html[data-theme=dark] .day,html[data-theme=dark] #replyPreview{background:#30443f;color:#dceee8}
+html[data-theme=dark] .quoted{background:#162d27}
+html[data-theme=dark] .rail button{background:transparent;color:#abc9be}
+html[data-theme=dark] .rail button:first-child{background:#31574b}
+html[data-theme=dark] #top button,html[data-theme=dark] #bar button:not(.primary){color:#c2ded5}
+@media(max-width:760px){
+ main{display:block}
+ .rail{position:fixed;z-index:3;bottom:0;left:0;right:0;height:62px;display:flex;flex-direction:row;justify-content:space-around;padding:4px;background:#f8fbfa;border-top:1px solid #dce8e4}
+ .rail button{flex:1;margin:0!important;padding:5px}
+ main.open .rail{display:none}
+ aside{height:calc(100% - 62px)}
+}
+
+.rail button svg{margin:auto;width:20px;height:20px}#notice,.day{flex-shrink:0}#emoji{font-size:20px;line-height:1}

@@ -28,6 +28,7 @@ type person struct {
 }
 type message struct {
 	ID                         int
+	ReplyTo                    int
 	From, To, Text, File, Time string
 }
 type session struct {
@@ -383,6 +384,20 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			reply(w, 200, true)
 			return
 		}
+		replyTo := 0
+		if q.Get("reply") != "" {
+			var err error
+			replyTo, err = strconv.Atoi(q.Get("reply"))
+			if err != nil || replyTo < 1 || replyTo > len(p.messages) {
+				fail(w, 400, "Invalid reply")
+				return
+			}
+			orig := p.messages[replyTo-1]
+			if !((orig.From == id && orig.To == to) || (orig.From == to && orig.To == id)) {
+				fail(w, 403, "Invalid reply")
+				return
+			}
+		}
 		if len(p.messages) >= 5000 {
 			fail(w, 409, "Local workspace message limit reached")
 			return
@@ -398,7 +413,7 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				fail(w, 415, "Choose PDF, JPEG or PNG")
 				return
 			}
-			if m, ok := p.post(w, id, to, "", ext, "", b); ok {
+			if m, ok := p.post(w, id, to, "", ext, "", b, replyTo); ok {
 				reply(w, 200, m)
 			}
 			return
@@ -409,7 +424,7 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, 400, "Use 1–4096 characters")
 			return
 		}
-		if m, ok := p.post(w, id, to, text, "", "", nil); ok {
+		if m, ok := p.post(w, id, to, text, "", "", nil, replyTo); ok {
 			reply(w, 200, m)
 		}
 	default:
@@ -455,7 +470,7 @@ func (p *pilot) api(w http.ResponseWriter, r *http.Request) {
 			}
 			i := p.seen[k]
 			if i == 0 {
-				m, ok := p.post(w, u.ID, v.To, v.Text.Body, "", k, nil)
+				m, ok := p.post(w, u.ID, v.To, v.Text.Body, "", k, nil, 0)
 				if !ok {
 					return
 				}

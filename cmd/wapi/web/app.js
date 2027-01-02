@@ -21,6 +21,7 @@ $('exit').onclick=async()=>{hang();await api('logout','');location.reload()};
 function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
 let threads={},reads={},unavailable={},replies=[],version=0,tab='all',sending=false;
 const latest={},counts={},dated={},drafts={},pendingRead={};
+let replyTarget=0;
 const mobile=matchMedia('(max-width:760px)');
 const isOpen=()=>active&&(!mobile.matches||$('app').classList.contains('open'));
 const clock=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
@@ -67,7 +68,7 @@ function controls(){
 }
 function openChat(id){
  if(active)drafts[active]=$('textbox').value;
- active=id;$('textbox').value=drafts[id]||'';$('app').classList.add('open');$('empty').hidden=true;
+ active=id;clearReply();$('textbox').value=drafts[id]||'';$('app').classList.add('open');$('empty').hidden=true;
  $('top').hidden=$('stream').hidden=false;
  $('peer').textContent=$('threadTitle').textContent=people[id].Name;
  $('badge').textContent=Array.from(people[id].Name)[0].toUpperCase();$('badge').className='avatar tone'+id%4;
@@ -78,14 +79,22 @@ function scrollEnd(){const s=$('stream');s.scrollTop=s.scrollHeight}
 function render(m){
  if(!active||(m.From!==active&&m.To!==active))return;
  if(day(m.Time)!==dated.last){dated.last=day(m.Time);$('stream').append(el('div',dated.last===day(Date.now())?'Today':dated.last,'day'))}
- const mine=m.From===me.ID,b=el('div',m.Text,'bubble'+(mine?' mine':''));
+ const mine=m.From===me.ID,b=el('div','','bubble'+(mine?' mine':''));
+ if(m.ReplyTo){
+  const original=historyList.find(x=>x.ID===m.ReplyTo);
+  if(original){const q=el('blockquote',(original.From===me.ID?'You':people[original.From]?.Name||'Contact')+' · '+(original.Text||original.File.toUpperCase()),'quoted');b.append(q)}
+ }
+ b.append(document.createTextNode(m.Text));
+ const respond=el('button','↩','reply-action');respond.title='Reply';respond.setAttribute('aria-label','Reply to message');
+ respond.onclick=()=>{replyTarget=m.ID;$('replyText').textContent=(mine?'You':people[m.From]?.Name||'Contact')+' · '+(m.Text||m.File.toUpperCase());$('replyPreview').hidden=false;$('textbox').focus()};
+ b.append(respond);
  if(m.File){
  const button=el('button','Download '+m.File.toUpperCase());
  button.onclick=async()=>{const a=el('a','');a.download='wapi.'+m.File;a.href=URL.createObjectURL(await api('file?id='+m.ID));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
  b.append(button);
  }
  const stamp=el('small',clock(m.Time));
- if(mine){const status=el('span',m.ID<=reads[active]?' · Read':' · Sent');status.dataset.mid=m.ID;stamp.append(status)}
+ if(mine){const status=el('span',m.ID<=reads[active]?' · ✓✓ Read':' · ✓ Sent');status.dataset.mid=m.ID;stamp.append(status)}
  b.append(stamp);$('stream').append(b);
 }
 $('back').onclick=()=>$('app').classList.remove('open');$('filter').oninput=contacts;
@@ -113,7 +122,7 @@ async function poll(){
  historyList.push(m);render(m)
  }
  for(const id of Object.keys(threads))if(previous[id]&&previous[id].Read!==threads[id].Read)counts[id]=historyList.filter(m=>m.From===id&&m.ID>threads[id].Read).length;
- if(active&&oldReads[active]!==reads[active])for(const e of pane.querySelectorAll('[data-mid]'))e.textContent=Number(e.dataset.mid)<=reads[active]?' · Read':' · Sent';
+ if(active&&oldReads[active]!==reads[active])for(const e of pane.querySelectorAll('[data-mid]'))e.textContent=Number(e.dataset.mid)<=reads[active]?' · ✓✓ Read':' · ✓ Sent';
  if(nearEnd||s.messages.some(m=>m.From===me.ID&&m.To===active))scrollEnd();
  controls();contacts();markRead();
  if(call&&unavailable[call.to])hang(false);
@@ -125,11 +134,30 @@ async function poll(){
 }
 async function send(file){
  const text=$('textbox').value;if(sending||(!file&&!text.trim()))return;
- const to=active;sending=true;$('send').disabled=true;
- try{await api('send?to='+to+(file?'&file':''),file||text);
+ const to=active,reply=replyTarget;sending=true;$('send').disabled=true;
+ try{await api('send?to='+to+(file?'&file':'')+(reply?'&reply='+reply:''),file||text);
+ if(active===to&&replyTarget===reply)clearReply();
  if(!file&&active===to&&text===$('textbox').value)$('textbox').value='';
  }finally{sending=false;$('send').disabled=false}
 }
+function clearReply(){replyTarget=0;$('replyPreview').hidden=true;$('replyText').textContent=''}
+$('cancelReply').onclick=clearReply;
+$('navChats').onclick=()=>{$('app').classList.remove('open');$('filter').focus()};
+$('navContacts').onclick=()=>{$('app').classList.remove('open');$('filter').value='';contacts();$('filter').focus()};
+$('navCalls').onclick=()=>note('Select a conversation and use the voice or video button to call.');
+$('navSettings').onclick=()=>{$('settings').hidden=!me.Business;$('appSettings').showModal()};
+$('settings').addEventListener('click',()=>$('appSettings').close());
+function applyTheme(dark){document.documentElement.dataset.theme=dark?'dark':'light';$('theme').textContent=dark?'Switch to light mode':'Switch to dark mode'}
+applyTheme(localStorage.getItem('wapi-theme')==='dark');
+$('theme').onclick=()=>{const dark=document.documentElement.dataset.theme!=='dark';localStorage.setItem('wapi-theme',dark?'dark':'light');applyTheme(dark)};
+$('emoji').onclick=()=>{$('emojis').showModal()};
+for(const emoji of ['😀','😊','😂','👍','🙏','❤️','🎉','✅','👋','🙂','🤝','📦','📅','📞','💡','⚠️']){
+ const b=el('button',emoji);b.setAttribute('aria-label','Insert '+emoji);b.onclick=()=>{const e=$('textbox'),start=e.selectionStart,end=e.selectionEnd;e.setRangeText(emoji,start,end,'end');$('emojis').close();e.focus()};$('emojiGrid').append(b);
+}
+const dropArea=$('stream');
+for(const event of ['dragenter','dragover'])dropArea.addEventListener(event,e=>{e.preventDefault();dropArea.classList.add('dragging')});
+dropArea.addEventListener('dragleave',e=>{if(!dropArea.contains(e.relatedTarget))dropArea.classList.remove('dragging')});
+dropArea.addEventListener('drop',e=>{e.preventDefault();dropArea.classList.remove('dragging');if(e.dataTransfer.files.length===1)send(e.dataTransfer.files[0]);else note('Choose one file at a time')});
 $('send').onclick=()=>send();$('textbox').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)send()};
 $('attach').onclick=()=>$('file').click();$('file').onchange=()=>{const f=$('file').files[0];$('file').value='';if(f)send(f)};
 $('more').onclick=()=>{
@@ -183,10 +211,11 @@ function start(to,id,video,offer){
  const c={to,id,video,offer};call=c;
  $('status').textContent=(offer?'Incoming ':'Calling ')+people[to].Name+(video?' · video':' · voice');
  $('answer').hidden=!offer;$('remote').hidden=!video;$('mute').hidden=true;$('mute').textContent='Mute';$('call').showModal();
+ $('callTime').textContent='';
  c.timeout=setTimeout(()=>{if(call===c)hang()},45000);return c;
 }
 function hang(tell=true){
- const c=call;if(!c)return;call=null;clearTimeout(c.timeout);
+ const c=call;if(!c)return;call=null;clearTimeout(c.timeout);clearInterval(c.clock);
  c.pc?.close();c.stream?.getTracks().forEach(t=>t.stop());$('remote').srcObject=null;$('call').close();
  if(tell)signal(c,{end:true}).catch(()=>{});
 }
@@ -200,7 +229,7 @@ async function connect(c){
  pc.ontrack=e=>{if(call===c)$('remote').srcObject=e.streams[0]};
  pc.onconnectionstatechange=()=>{
  if(call!==c)return;
- if(pc.connectionState==='connected'){clearTimeout(c.timeout);$('status').textContent='Connected · '+people[c.to].Name}
+ if(pc.connectionState==='connected'){clearTimeout(c.timeout);$('status').textContent='Connected · '+people[c.to].Name;const startTime=Date.now();clearInterval(c.clock);const tick=()=>{const seconds=Math.floor((Date.now()-startTime)/1000);$('callTime').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')};tick();c.clock=setInterval(tick,1000)}
  if(['failed','disconnected'].includes(pc.connectionState))hang();
  };
  if(c.offer)await pc.setRemoteDescription(c.offer);

@@ -11,8 +11,14 @@
 <small id=privacy></small>
 </form>
 <main hidden id=app>
+<nav class=rail aria-label="Main navigation">
+<button id=navChats title="Chats" aria-label="Chats"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H9l-5 4Z"/></svg><small>Chats</small></button>
+<button id=navCalls title="Calls" aria-label="Calls"><svg viewBox="0 0 24 24"><path d="M5 3h4l2 5-3 2a15 15 0 0 0 6 6l2-3 5 2v4q0 2-3 2C10 20 4 14 3 6q0-3 2-3Z"/></svg><small>Calls</small></button>
+<button id=navContacts title="Contacts" aria-label="Contacts"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-5 3-7 8-7s8 2 8 7Z"/></svg><small>Contacts</small></button>
+<button id=navSettings title="Settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg><small>Settings</small></button>
+</nav>
 <aside>
-<header class=profile><b class=logo>W</b><div class=grow><h2 id=who></h2><small id=role></small></div><button id=settings aria-label="Business API settings" title="Business API settings">API</button><button id=exit title="Sign out">Sign out</button></header>
+<header class=profile><b class=logo>W</b><div class=grow><h2 id=who></h2><small id=role></small></div><button id=exit title="Sign out">Sign out</button></header>
 <div class=pad><div class=row><h1 class=grow>Chats</h1><small id=link>Local pilot</small></div>
 <div class=search><svg viewBox="0 0 24 24" aria-hidden=true><circle cx=11 cy=11 r=7></circle><path d="m16 16 5 5"></path></svg><input id=filter type=search placeholder="Search contacts or messages" aria-label="Search chats"></div>
 <nav id=tabs><button data-tab="all" class=selected>All</button><button data-tab="unread">Unread</button><button data-tab="follow">Follow-up</button><button data-tab="due">Due</button><button data-tab="done">Done</button></nav></div>
@@ -30,13 +36,16 @@
 <div id=empty><div class=empty-icon><svg viewBox="0 0 48 48" aria-hidden=true><path d="M9 10h30a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H21l-9 6v-6H9a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4Z"></path><path d="M14 19h20M14 26h14"></path></svg></div><h1>Every conversation, in one place</h1><p>Select a chat to pick up where you left off.</p></div>
 <div id=stream hidden></div>
 <div id=unavailable hidden>Messaging unavailable</div>
+<div id=replyPreview hidden><span id=replyText></span><button id=cancelReply aria-label="Cancel reply">✕</button></div>
 <footer id=bar hidden><input type=file id=file hidden accept="image/png,image/jpeg,application/pdf">
 <button id=attach aria-label="Attach file" title="JPEG, PNG or PDF up to 8 MiB">＋</button>
 <button id=quick title="Quick replies" aria-label="Quick replies"><svg viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg></button>
-<input class=grow id=textbox placeholder="Type a message" aria-label="Message" maxlength=4096 autocomplete=off><button class=primary id=send>Send</button></footer>
+<button id=emoji aria-label="Emoji" title="Emoji">☺</button><input class=grow id=textbox placeholder="Type a message" aria-label="Message" maxlength=4096 autocomplete=off><button class=primary id=send>Send</button></footer>
 </section></main>
+<dialog id=appSettings><h2>Settings</h2><p>Personalise your workspace.</p><button id=theme>Dark mode</button><button id=settings>Business API</button><button data-close>Close</button></dialog>
+<dialog id=emojis><h2>Emoji</h2><div id=emojiGrid></div><button data-close>Close</button></dialog>
 <dialog id=options><h2 id=threadTitle></h2><div id=workflow><p>Only your business account sees this label.</p><select id=stage aria-label="Conversation label"><option value=open>Open</option><option value=follow>Follow-up</option><option value=done>Done</option></select></div><div id=businessNotes><p>Private to your business account</p><label>Customer notes<textarea id=customerNote rows=4 maxlength=2000 placeholder="Requirements, quotation and next steps"></textarea></label><label>Follow-up time<input id=followUp type=datetime-local></label><label class=pinlabel><input id=pinChat type=checkbox> Pin conversation</label><button id=saveDetails class=primary>Save details</button></div><button id=block></button><button data-close>Close</button></dialog>
 <dialog id=snippets><h2>Quick replies</h2><p>Choose a reply to edit it before sending.</p><div id=choices></div><details><summary>Edit saved replies</summary><textarea rows=6 id=edit aria-label="Saved replies" placeholder="One reply per line"></textarea><button id=save class=primary>Save replies</button></details><button data-close>Close</button></dialog>
 <dialog id=keys><h2>Business API</h2><p id=info></p><input id=token readonly type=password aria-label="Local API token"><div class=row><button id=copy>Copy token</button><button id=rotate>Rotate</button><button id=closeKeys>Close</button></div><details id=hooks><summary>Test incoming webhook</summary><p>Only on this PC. Enable, send a text from the other account, then refresh to see the last verified event.</p><div class=row><button id=subscribe>Enable</button><button id=refresh>Refresh</button></div><pre id=event></pre></details></dialog>
-<dialog id=call><h2 id=status></h2><video autoplay playsinline id=remote></video><div class=row><button id=answer>Answer</button><button id=mute>Mute</button><button id=end>End</button></div></dialog>
+<dialog id=call><div class=call-avatar>☎</div><h2 id=status></h2><p id=callTime></p><video autoplay playsinline id=remote></video><div class=row><button id=answer>Answer</button><button id=mute>Mute</button><button id=end>End</button></div></dialog>
 <div id=toast role=status hidden></div><script src="/app.js"></script></body></html>

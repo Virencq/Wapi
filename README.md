@@ -28,6 +28,10 @@ Browser regression test with Python Playwright and Chromium installed: start a f
 
 Business accounts can pin a conversation, save private customer notes, and set a follow-up date in the conversation options menu. The Due filter shows follow-ups whose time has passed, excluding conversations marked Done. Dates are displayed in the browser's local timezone. These are local pilot features, not shared team notes or notifications. All local data remains unencrypted and is for fictional testing only.
 
+## Browser controls
+
+The local pilot includes a navigation rail, local dark-mode preference, emoji picker, drag-and-drop file upload and replies to messages in the same conversation. Chats show sent and read states. Calls show elapsed time after a connection. Voice recording, call history and a customer profile side panel remain under development. Calls, Contacts and Settings navigation is available in the local interface, but call history is not stored.
+
 ## Windows PC
 
 Install Git, Go 1.24 or newer and Flutter stable with Dart 3.11.1 or newer.
