@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Wapi · Chats</title><link rel="stylesheet" href="/style.css"></head>
 <body>
 <form id=login hidden>
-<div class=row><b class=logo>W</b><h1>Wapi</h1></div>
+<div class="brand"><b class=logo>W</b><div><h1>Wapi</h1><small>BUSINESS MESSENGER</small></div></div>
 <h2 id=heading>Create a test account</h2>
 <p>Use a second browser window in private mode to try a conversation with another test account.</p>
 <label>Name<input id=namebox required placeholder="Your name or business" maxlength=40 autocomplete=username></label>
@@ -12,9 +12,9 @@
 </form>
 <main hidden id=app>
 <aside>
-<header><b class=logo>W</b><div class=grow><h2 id=who></h2><small id=role></small></div><button id=settings>API</button><button id=exit title="Sign out">Exit</button></header>
+<header class=profile><b class=logo>W</b><div class=grow><h2 id=who></h2><small id=role></small></div><button id=settings aria-label="Business API settings" title="Business API settings">API</button><button id=exit title="Sign out">Sign out</button></header>
 <div class=pad><div class=row><h1 class=grow>Chats</h1><small id=link>Local pilot</small></div>
-<input id=filter type=search placeholder="Search contacts or messages" aria-label="Search chats">
+<div class=search><svg viewBox="0 0 24 24" aria-hidden=true><circle cx=11 cy=11 r=7></circle><path d="m16 16 5 5"></path></svg><input id=filter type=search placeholder="Search contacts or messages" aria-label="Search chats"></div>
 <nav id=tabs><button data-tab="all" class=selected>All</button><button data-tab="unread">Unread</button><button data-tab="follow">Follow-up</button><button data-tab="done">Done</button></nav></div>
 <div id=list></div><p class=pad id=hint>Open this address in a private window and create a second account.</p>
 </aside>
@@ -27,13 +27,13 @@
 <button id=more aria-label="Conversation options">•••</button>
 </header>
 <div id=notice></div>
-<div id=empty><b class=logo>W</b><h1>Wapi</h1><p>Choose a conversation to start messaging.</p></div>
+<div id=empty><div class=empty-icon><svg viewBox="0 0 48 48" aria-hidden=true><path d="M9 10h30a4 4 0 0 1 4 4v18a4 4 0 0 1-4 4H21l-9 6v-6H9a4 4 0 0 1-4-4V14a4 4 0 0 1 4-4Z"></path><path d="M14 19h20M14 26h14"></path></svg></div><h1>Every conversation, in one place</h1><p>Select a chat to pick up where you left off.</p></div>
 <div id=stream hidden></div>
 <div id=unavailable hidden>Messaging unavailable</div>
 <footer id=bar hidden><input type=file id=file hidden accept="image/png,image/jpeg,application/pdf">
 <button id=attach aria-label="Attach file" title="JPEG, PNG or PDF up to 8 MiB">＋</button>
 <button id=quick title="Quick replies" aria-label="Quick replies"><svg viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg></button>
-<input class=grow id=textbox placeholder="Write a message" aria-label="Message" maxlength=4096 autocomplete=off><button class=primary id=send>Send</button></footer>
+<input class=grow id=textbox placeholder="Type a message" aria-label="Message" maxlength=4096 autocomplete=off><button class=primary id=send>Send</button></footer>
 </section></main>
 <dialog id=options><h2 id=threadTitle></h2><div id=workflow><p>Only your business account sees this label.</p><select id=stage aria-label="Conversation label"><option value=open>Open</option><option value=follow>Follow-up</option><option value=done>Done</option></select></div><button id=block></button><button data-close>Close</button></dialog>
 <dialog id=snippets><h2>Quick replies</h2><p>Choose a reply to edit it before sending.</p><div id=choices></div><details><summary>Edit saved replies</summary><textarea rows=6 id=edit aria-label="Saved replies" placeholder="One reply per line"></textarea><button id=save class=primary>Save replies</button></details><button data-close>Close</button></dialog>
