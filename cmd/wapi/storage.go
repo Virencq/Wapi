@@ -63,7 +63,7 @@ func (p *pilot) open(path string) error {
 	}
 	p.db = db
 	err = db.Update(func(tx *bolt.Tx) error {
-		for _, name := range []string{"accounts", "messages", "files", "threads", "replies", "calls"} {
+		for _, name := range []string{"accounts", "messages", "files", "threads", "replies", "calls", "outbox"} {
 			b, err := tx.CreateBucketIfNotExists([]byte(name))
 			if err != nil {
 				return err
@@ -143,7 +143,24 @@ func (p *pilot) save(bucket, key string, value any, file []byte) error {
 			return err
 		}
 		if file != nil {
-			return tx.Bucket([]byte("files")).Put([]byte(key), file)
+			if err := tx.Bucket([]byte("files")).Put([]byte(key), file); err != nil {
+				return err
+			}
+		}
+		if bucket == "messages" && p.bridge != nil {
+			r, ok := value.(record)
+			if !ok {
+				return errors.New("invalid record")
+			}
+			if event := p.bridgeEvent(r.Message); event != nil {
+				b, err := json.Marshal(event)
+				if err != nil {
+					return err
+				}
+				if err = tx.Bucket([]byte("outbox")).Put([]byte(key), b); err != nil {
+					return err
+				}
+			}
 		}
 		return nil
 	})

@@ -172,3 +172,18 @@ For signed Android builds use flutter build apk --release --split-per-abi after 
 Compare the APK for one CPU architecture, not the combined debug APK.
 Measure a cold launch to the first usable chat list and message latency on the same phone across builds.
 For web, measure transferred bytes and time to first usable chat on a cold browser cache, then repeat with a warm cache.
+
+
+## WACRM compatibility work in progress
+
+The Wapi web pilot includes an opt-in **local test bridge for incoming text**. It is disabled by default. Set all three environment variables before starting Wapi web:
+
+- WAPI_BRIDGE_BUSINESS — the Wapi business account ID shown in Wapi.
+- WAPI_BRIDGE_URL — an HTTP callback on literal 127.0.0.1 with an explicit port, using a test receiver.
+- WAPI_BRIDGE_SECRET — a dedicated random signing secret, at least 32 characters. Never use a real Meta app secret or access token for a pilot.
+
+Messages received by that Wapi business account after startup are saved in a local outbox along with the message. Wapi sends a Meta-shaped text event with an X-Hub-Signature-256 HMAC. Failed or ambiguous deliveries are retried in order, including after restart. Receivers must verify the raw body and deduplicate event IDs. HTTP success acknowledges the event. The outbox contains unencrypted test data. Use fictional messages only.
+
+Keep the same business ID, URL and secret across restarts until the outbox is delivered. A changed business ID blocks delivery of old queued events. Disabling the bridge leaves the outbox untouched. Changing callbacks or secrets changes where pending events are delivered. Stop Wapi before backing up its local database. No queued events are exported retroactively. Attachments and delivery/read status callbacks are not bridged. The built-in webhook inspection remains independent.
+
+This is a Wapi-side foundation, not a connected WACRM installation. WACRM currently targets Meta and requires a provider-specific API base URL, separate credentials and inbound verification before testing. Do not point this pilot at a live CRM or expose it to the internet.

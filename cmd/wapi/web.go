@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/pbkdf2"
 	"crypto/sha256"
@@ -11,6 +12,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
@@ -38,6 +40,7 @@ type session struct {
 type pilot struct {
 	sync.Mutex
 	workspace
+	bridge   *bridgeConfig
 	receiver string
 	hooks    map[string]*hookCheck
 	people   map[string]*person
@@ -54,6 +57,15 @@ func newPilot() *pilot {
 }
 func runWeb() {
 	p := newPilot()
+	var bridgeErr error
+	p.bridge, bridgeErr = loadBridge()
+	if bridgeErr != nil {
+		log.Fatal(bridgeErr)
+	}
+	if p.bridge != nil && os.Getenv("WAPI_EPHEMERAL") == "1" {
+		log.Fatal("bridge requires persistent storage")
+	}
+
 	if err := p.loadWeb(); err != nil {
 		log.Fatal(err)
 	}
@@ -66,6 +78,9 @@ func runWeb() {
 		log.Fatal(err)
 	}
 	defer stop()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	p.startBridge(ctx)
 	assets, _ := fs.Sub(webFiles, "web")
 	mux := http.NewServeMux()
 	mux.Handle("/", http.FileServerFS(assets))
