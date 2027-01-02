@@ -12,12 +12,15 @@ import (
 	"io"
 	"io/fs"
 	"log"
+	"mime"
 	"net/http"
 	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 //go:embed web/*
@@ -33,6 +36,7 @@ type message struct {
 	ID                         int
 	ReplyTo                    int
 	From, To, Text, File, Time string
+	Filename                   string
 }
 type session struct {
 	id      string
@@ -95,7 +99,7 @@ func runWeb() {
 		}
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; media-src 'self' blob:")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; media-src 'self' blob:; img-src 'self' blob:")
 		mux.ServeHTTP(w, r)
 	})}
 	log.Print("Wapi test workspace http://127.0.0.1:8080 — test data only")
@@ -367,7 +371,11 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if i > 0 && i <= len(p.messages) {
 			m := p.messages[i-1]
 			if m.File != "" && (m.From == id || m.To == id) {
-				w.Header().Set("Content-Disposition", "attachment; filename=wapi."+m.File)
+				name := m.Filename
+				if name == "" {
+					name = "wapi." + m.File
+				}
+				w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
 				w.Header().Set("Content-Type", "application/octet-stream")
 				data := p.file(i)
 				if data == nil {
@@ -429,7 +437,12 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				fail(w, 413, "8 MiB per file, 64 MiB per test workspace")
 				return
 			}
-			ext := map[string]string{"image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf"}[http.DetectContentType(b)]
+			ext := map[string]string{"image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf", "video/mp4": "mp4", "video/webm": "vidwebm"}[http.DetectContentType(b)]
+			filename := q.Get("name")
+			if !utf8.ValidString(filename) || len([]rune(filename)) > 120 || strings.ContainsAny(filename, "/\\") || strings.IndexFunc(filename, unicode.IsControl) >= 0 {
+				fail(w, 400, "Invalid filename")
+				return
+			}
 			if q.Get("voice") == "1" {
 				ext = ""
 				if len(b) <= 2<<20 && len(b) >= 4 {
@@ -446,10 +459,10 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			if ext == "" {
-				fail(w, 415, "Choose PDF, JPEG or PNG")
+				fail(w, 415, "Choose PDF, JPEG, PNG, MP4 or WebM video")
 				return
 			}
-			if m, ok := p.post(w, id, to, "", ext, "", b, replyTo); ok {
+			if m, ok := p.post(w, id, to, "", ext, "", b, replyTo, filename); ok {
 				reply(w, 200, m)
 			}
 			return
@@ -460,7 +473,7 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, 400, "Use 1–4096 characters")
 			return
 		}
-		if m, ok := p.post(w, id, to, text, "", "", nil, replyTo); ok {
+		if m, ok := p.post(w, id, to, text, "", "", nil, replyTo, ""); ok {
 			reply(w, 200, m)
 		}
 	default:
@@ -506,7 +519,7 @@ func (p *pilot) api(w http.ResponseWriter, r *http.Request) {
 			}
 			i := p.seen[k]
 			if i == 0 {
-				m, ok := p.post(w, u.ID, v.To, v.Text.Body, "", k, nil, 0)
+				m, ok := p.post(w, u.ID, v.To, v.Text.Body, "", k, nil, 0, "")
 				if !ok {
 					return
 				}

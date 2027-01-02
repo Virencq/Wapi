@@ -51,7 +51,8 @@ func TestWebPersistence(t *testing.T) {
 	request(t, p, b, "POST", "/app/send?to=10001", "नमस्ते", 200)
 	request(t, p, a, "POST", "/app/thread?to=10002", `{"Read":1,"Status":"follow"}`, 200)
 	file := "%PDF-1.4\n"
-	request(t, p, a, "POST", "/app/send?to=10002&file", file, 200)
+	request(t, p, a, "POST", "/app/send?to=10002&file&name=quote%20table.pdf", file, 200)
+	request(t, p, a, "POST", "/app/send?to=10002&file&name=..%2Fsecret", file, 400)
 	voice := string([]byte{0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3})
 	request(t, p, a, "POST", "/app/send?to=10002&file&voice=1", voice, 200)
 	request(t, p, a, "POST", "/app/send?to=10002&file&voice=1", file, 415)
@@ -85,7 +86,11 @@ func TestWebPersistence(t *testing.T) {
 	if p.threads["10001:10002"].Read != 1 || p.threads["10001:10002"].Status != "follow" || p.replies["10001"][0] != "Private draft" {
 		t.Fatal("lost workflow")
 	}
-	if request(t, p, b, "GET", "/app/file?id=2", "", 200).Body.String() != file {
+	download := request(t, p, b, "GET", "/app/file?id=2", "", 200)
+	if !strings.Contains(download.Header().Get("Content-Disposition"), "quote table.pdf") {
+		t.Fatal("filename lost")
+	}
+	if download.Body.String() != file {
 		t.Fatal("lost attachment")
 	}
 	if request(t, p, b, "GET", "/app/file?id=3", "", 200).Body.String() != voice {
@@ -151,7 +156,7 @@ func TestLoopbackWebhook(t *testing.T) {
 	p.people["10002"] = &person{ID: "10002", Name: "Customer"}
 	request(t, p, "secret", "POST", "/v21.0/910001/subscribed_apps", "", 200)
 	p.Lock()
-	_, ok := p.post(httptest.NewRecorder(), "10002", "10001", "Hello webhook", "", "", nil, 0)
+	_, ok := p.post(httptest.NewRecorder(), "10002", "10001", "Hello webhook", "", "", nil, 0, "")
 	p.Unlock()
 	if !ok {
 		t.Fatal("post failed")

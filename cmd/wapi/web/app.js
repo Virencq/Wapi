@@ -108,8 +108,18 @@ function render(m){
  }catch(e){load.disabled=false;note(e.message)}};
  wrap.append(load);b.append(wrap);
  } else if(m.File){
- const button=el('button','Download '+m.File.toUpperCase());
- button.onclick=async()=>{const a=el('a','');a.download='wapi.'+m.File;a.href=URL.createObjectURL(await api('file?id='+m.ID));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+ const filename=m.Filename||('wapi.'+(m.File==='vidwebm'?'webm':m.File));
+ const button=el('button','Download '+filename,'attachment-download');
+ button.onclick=async()=>{const a=el('a','');a.download=filename;a.href=URL.createObjectURL(await api('file?id='+m.ID));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+ if(['png','jpg'].includes(m.File)){
+  const image=el('img','','image-preview');image.alt='Image attachment: '+filename;image.loading='lazy';
+  b.append(image);
+  api('file?id='+m.ID).then(data=>{const u=URL.createObjectURL(new Blob([data],{type:m.File==='png'?'image/png':'image/jpeg'}));if(!b.isConnected){URL.revokeObjectURL(u);return}audioURLs.add(u);image.src=u}).catch(()=>{image.remove();note('Image preview unavailable')});
+ }else if(['mp4','vidwebm'].includes(m.File)){
+  const preview=el('button','▶ Preview video','video-preview-button');
+  preview.onclick=async()=>{preview.disabled=true;try{const data=await api('file?id='+m.ID);const u=URL.createObjectURL(new Blob([data],{type:m.File==='mp4'?'video/mp4':'video/webm'}));if(!b.isConnected){URL.revokeObjectURL(u);return}audioURLs.add(u);const video=el('video','','video-preview');video.controls=true;video.playsInline=true;video.src=u;preview.replaceWith(video)}catch(e){preview.disabled=false;note(e.message)}};
+  b.append(preview);
+ }
  b.append(button);
  }
  const stamp=el('small',clock(m.Time));
@@ -155,7 +165,7 @@ async function poll(){
 async function send(file,voice=false,expectedTo=active){
  const text=$('textbox').value;if(sending||(!file&&!text.trim()))return;
  const to=expectedTo,reply=active===to?replyTarget:0;sending=true;$('send').disabled=true;
- try{await api('send?to='+to+(file?'&file':'')+(voice?'&voice=1':'')+(reply?'&reply='+reply:''),file||text);
+ try{await api('send?to='+to+(file?'&file':'')+(file?.name?'&name='+encodeURIComponent(file.name):'')+(voice?'&voice=1':'')+(reply?'&reply='+reply:''),file||text);
  if(active===to&&replyTarget===reply)clearReply();
  if(!file&&active===to&&text===$('textbox').value)$('textbox').value='';
  }finally{sending=false;$('send').disabled=false}
@@ -359,8 +369,8 @@ async function showProfile(){
 function refreshProfileFiles(){
  const box=$('sharedFiles');box.replaceChildren();
  for(const m of historyList.filter(m=>m.File&&(m.From===active||m.To===active)).slice(-10).reverse()){
- const b=el('button',m.File.toUpperCase()+' · '+day(m.Time),'file-row');
- b.onclick=async()=>{const a=el('a','');a.download='wapi.'+m.File;a.href=URL.createObjectURL(await api('file?id='+m.ID));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};box.append(b)
+ const b=el('button',(m.Filename||m.File.toUpperCase())+' · '+day(m.Time),'file-row');
+ b.onclick=async()=>{const a=el('a','');a.download=m.Filename||('wapi.'+m.File);a.href=URL.createObjectURL(await api('file?id='+m.ID));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};box.append(b)
  }
  if(!box.children.length)box.append(el('p','No shared files yet.','empty-list'))
 }

@@ -38,8 +38,8 @@
 <div id=unavailable hidden>Messaging unavailable</div>
 <div id=recordBar hidden><span class=recordDot></span><span id=recordTime>00:00</span><canvas id=wave width=240 height=35 aria-label="Microphone audio level"></canvas><button id=discardVoice>Cancel</button><button id=sendVoice class=primary>Send voice note</button></div>
 <div id=replyPreview hidden><span id=replyText></span><button id=cancelReply aria-label="Cancel reply">✕</button></div>
-<footer id=bar hidden><input type=file id=file hidden accept="image/png,image/jpeg,application/pdf">
-<button id=attach aria-label="Attach file" title="JPEG, PNG or PDF up to 8 MiB">＋</button>
+<footer id=bar hidden><input type=file id=file hidden accept="image/png,image/jpeg,application/pdf,video/mp4,video/webm">
+<button id=attach aria-label="Attach file" title="JPEG, PNG, PDF, MP4 or WebM up to 8 MiB">＋</button>
 <button id=quick title="Quick replies" aria-label="Quick replies"><svg viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7Z"/></svg></button>
 <button id=recordVoice aria-label="Record voice note" title="Record voice note">🎙</button><button id=emoji aria-label="Emoji" title="Emoji">☺</button><input class=grow id=textbox placeholder="Type a message" aria-label="Message" maxlength=4096 autocomplete=off><button class=primary id=send>Send</button></footer>
 </section><aside id=profilePanel hidden><header><h2 class=grow>Customer profile</h2><button id=profileClose aria-label="Close profile">✕</button></header><div class=profileBody><div class=profileIdentity><b id=profileAvatar class=avatar></b><h2 id=profileName></h2><small id=profileId></small></div><h3>Notes and follow-up</h3><label>Private notes<textarea id=profileNote rows=4 maxlength=2000></textarea></label><label>Next follow-up<input type=datetime-local id=profileFollow></label><div class=row><button id=profileSave class=primary>Save</button><button id=profilePin>Pin chat</button></div><h3>Shared files</h3><div id=sharedFiles></div><h3>Recent calls</h3><div id=profileCalls></div></div></aside></main>

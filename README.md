@@ -15,7 +15,7 @@ Install Go 1.24 or newer. From a checkout of main on Windows run:
 On Linux or macOS run **go run ./cmd/wapi web**. Visit http://127.0.0.1:8080 in one regular window and one private window. Use this exact address. No Flutter installation, cloud accounts or Matrix server required for this mode.
 
 1. Create a fictional business in one window and a customer with a different name in the other. Use disposable passwords. All test accounts are listed in the contact picker.
-2. Select the other user in each window. Test text, Hindi, JPEG, PNG and PDF files up to 8 MiB. File downloads are unscanned. The shared workspace has a 64 MiB file budget.
+2. Select the other user in each window. Test text, Hindi, JPEG, PNG, PDF, MP4 and WebM video files up to 8 MiB. Image previews load inline and video preview loads when selected. Filenames are saved with new messages. File downloads are unscanned. The shared workspace has a 64 MiB file budget.
 3. Choose Voice or Video, allow browser access and answer in the other window. Use headphones. WebRTC uses direct connections only. Without a working peer route it cannot carry media. This pilot has no TURN, offline calls or push.
 4. In the business window, open API for temporary IDs and the token. Open Test incoming webhook to enable and inspect a signed event delivered to an internal loopback receiver. The customer ID is below their chat name. The local sandbox implements number lookup, subscription challenge and text sends. Rotate invalidates the previous token. Never use Meta or live CRM tokens.
 5. Exit signs out. Ctrl+C stops the server. Accounts, messages and attachments remain in local/web.db. Sessions and test API tokens reset on restart.

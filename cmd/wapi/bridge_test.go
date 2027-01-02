@@ -65,7 +65,7 @@ func TestBridgeRetryAndRestart(t *testing.T) {
 	p.people["10002"] = &person{ID: "10002", Name: "Customer"}
 	p.bridge = &bridgeConfig{"10001", "http://" + l.Addr().String() + "/hook", key}
 	p.Lock()
-	_, ok := p.post(httptest.NewRecorder(), "10002", "10001", "test", "", "", nil, 0)
+	_, ok := p.post(httptest.NewRecorder(), "10002", "10001", "test", "", "", nil, 0, "")
 	p.Unlock()
 	if !ok {
 		t.Fatal("post failed")

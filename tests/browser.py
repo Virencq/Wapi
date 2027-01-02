@@ -1,6 +1,6 @@
 """Run against an empty Wapi web pilot using Playwright and Chromium."""
 from playwright.sync_api import sync_playwright,expect
-import os, time
+import os, time, base64
 def wait_js(page,expr):
     until=time.monotonic()+12
     while not page.evaluate(expr):
@@ -90,8 +90,26 @@ with sync_playwright() as p:
     b.click('#send')
     expect(a.locator('#stream')).to_contain_text('नमस्ते')
     a.set_input_files('#file',{'name':'demo.pdf','mimeType':'application/pdf','buffer':b'%PDF-1.4\n'})
-    with b.expect_download() as d:b.get_by_role('button',name='Download PDF').click()
+    with b.expect_download() as d:b.get_by_role('button',name='Download demo.pdf').click()
     assert d.value.path().read_bytes()==b'%PDF-1.4\n'
+    assert d.value.suggested_filename=='demo.pdf'
+    png=base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO5+kWQAAAAASUVORK5CYII=')
+    a.set_input_files('#file',{'name':'product.png','mimeType':'image/png','buffer':png})
+    expect(b.locator('img.image-preview')).to_be_visible(timeout=9000)
+    wait_js(b,"document.querySelector('img.image-preview')?.naturalWidth === 1")
+    with b.expect_download() as image:b.get_by_role('button',name='Download product.png').click()
+    assert image.value.path().read_bytes()==png
+    assert image.value.suggested_filename=='product.png'
+    if os.getenv('WAPI_TEST_VIDEO'):
+        clip=open(os.environ['WAPI_TEST_VIDEO'],'rb').read()
+        a.set_input_files('#file',{'name':'demo.mp4','mimeType':'video/mp4','buffer':clip})
+        b.get_by_role('button',name='▶ Preview video').click()
+        expect(b.locator('video.video-preview')).to_be_visible()
+        wait_js(b,"document.querySelector('video.video-preview')?.readyState >= 2")
+        with b.expect_download() as video:b.get_by_role('button',name='Download demo.mp4').click()
+        assert video.value.path().read_bytes()==clip
+        assert video.value.suggested_filename=='demo.mp4'
+        print('Video preview passed',flush=True)
     a.click('#navSettings')
     a.click('#settings')
     expect(a.locator("#keys")).to_be_visible()
@@ -145,7 +163,7 @@ with sync_playwright() as p:
             page.screenshot(path=os.path.join(os.environ['WAPI_SCREEN_DIR'],title+'.png'))
     a.click('#profileOpen')
     expect(a.locator('#profileNote')).to_have_value('Budget INR 100000')
-    expect(a.locator('#sharedFiles')).to_contain_text('PDF')
+    expect(a.locator('#sharedFiles')).to_contain_text('demo.pdf')
     a.click('#profileClose')
     b.click('#back')
     b.click('#navContacts')

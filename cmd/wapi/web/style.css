@@ -153,3 +153,6 @@ html[data-theme=dark] .day{color:#e5f4ee}
 .voice-play{background:transparent!important;padding:8px!important;color:inherit!important}
 html[data-theme=dark] #recordBar{background:#1c2c2a;border-color:#30413f}
 @media(max-width:760px){#recordBar{padding:8px;gap:6px}#recordBar button{font-size:12px;padding:9px}#recordBar canvas{width:60px}}
+.image-preview,.video-preview{display:block;width:auto;max-width:min(330px,65vw);max-height:260px;object-fit:contain;border-radius:10px;margin:5px 0}
+.attachment-download{display:block;text-align:left;max-width:100%;overflow-wrap:anywhere;white-space:normal;margin-top:6px}
+.video-preview-button{display:block;margin-top:5px}
