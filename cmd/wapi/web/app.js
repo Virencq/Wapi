@@ -19,60 +19,151 @@ $('login').onsubmit=async e=>{
 };
 $('exit').onclick=async()=>{hang();await api('logout','');location.reload()};
 function el(tag,text,cls){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e}
+let threads={},reads={},unavailable={},replies=[],version=0,tab='all',sending=false;
+const latest={},counts={},dated={},drafts={},pendingRead={};
+const mobile=matchMedia('(max-width:760px)');
+const isOpen=()=>active&&(!mobile.matches||$('app').classList.contains('open'));
+const clock=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+const day=t=>new Date(t).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'});
+const label=s=>({follow:'Follow-up',done:'Done'})[s]||'';
 function contacts(){
- $('list').replaceChildren();$('hint').hidden=Object.keys(people).length>1;
- for(const u of Object.values(people)){
- if(u.ID===me.ID||!u.Name.toLowerCase().includes($('filter').value.toLowerCase()))continue;
- const btn=el('button','',active===u.ID?'active':''),label=el('span',u.Name);
- const last=historyList.findLast(m=>m.From===u.ID||m.To===u.ID);
- label.append(el('small',last?(last.Text.slice(0,25)||last.File.toUpperCase()):(u.Business?'Business':'Personal')+' · '+u.ID));
- btn.append(el('b',Array.from(u.Name)[0].toUpperCase(),'avatar'),label);btn.onclick=()=>openChat(u.ID);$('list').append(btn);
+ const fragment=document.createDocumentFragment();
+ const term=$('filter').value.trim().toLowerCase();
+ const matches=new Set();
+ if(term)for(const m of historyList)if(m.Text.toLowerCase().includes(term))matches.add(m.From===me.ID?m.To:m.From);
+ const users=Object.values(people).filter(u=>u.ID!==me.ID).sort((a,b)=>(latest[b.ID]?.ID||0)-(latest[a.ID]?.ID||0));
+ let shown=0;
+ for(const u of users){
+ const id=u.ID,unread=counts[id]||0,t=threads[id]||{};
+ if(term&&!u.Name.toLowerCase().includes(term)&&!matches.has(id)&&!id.includes(term))continue;
+ if(tab==='unread'&&!unread||['follow','done'].includes(tab)&&t.Status!==tab)continue;
+ const btn=el('button','',active===id?'active':''),title=el('span',u.Name,'grow');
+ const last=latest[id],tail=el('div','');
+ title.append(el('small',t.Blocked?'Blocked':last?((last.From===me.ID?'You · ':'')+(last.Text||last.File.toUpperCase())):(u.Business?'Business':'Personal')+' · '+id));
+ if(last)tail.append(el('time',day(last.Time)===day(Date.now())?clock(last.Time):day(last.Time)));
+ if(unread)tail.append(el('b',unread,'count'));else if(label(t.Status))tail.append(el('b',label(t.Status),'label'));
+ btn.append(el('b',Array.from(u.Name)[0].toUpperCase(),'avatar tone'+id%4),title,tail);
+ btn.onclick=()=>openChat(id);fragment.append(btn);shown++;
  }
+ $('list').replaceChildren(fragment);$('hint').hidden=shown>0;
+ $('hint').textContent=users.length?'No matching conversations.':'Open this address in a private window and create a second account.';
+}
+function sendChange(to,data){return api('thread?to='+to,JSON.stringify(data))}
+async function markRead(){
+ if(!isOpen()||document.hidden||unavailable[active]||!counts[active])return;
+ const id=active,last=historyList.findLast(m=>m.From===id)?.ID;
+ if(!last||pendingRead[id]>=last)return;
+ pendingRead[id]=last;
+ try{await sendChange(id,{Read:last})}catch(e){pendingRead[id]=0;throw e}
+}
+function controls(){
+ if(!active)return;
+ const locked=!!unavailable[active],t=threads[active]||{};
+ $('bar').hidden=locked;$('unavailable').hidden=!locked;
+ $('video').disabled=$('audio').disabled=locked;
+ $('block').textContent=t.Blocked?'Unblock contact':'Block contact';
+ $('stage').value=t.Status||'open';
+ $('number').textContent=[people[active].Business?'Business':'Personal',active,label(t.Status)].filter(Boolean).join(' · ');
 }
 function openChat(id){
- active=id;$('textbox').value='';$('app').classList.add('open');$('empty').hidden=true;
- for(const k of ['top','bar','stream'])$(k).hidden=false;
- $('peer').textContent=people[id].Name;$('number').textContent=(people[id].Business?'Business':'Personal')+' · '+id;
- $('stream').replaceChildren();historyList.forEach(render);contacts();
+ if(active)drafts[active]=$('textbox').value;
+ active=id;$('textbox').value=drafts[id]||'';$('app').classList.add('open');$('empty').hidden=true;
+ $('top').hidden=$('stream').hidden=false;
+ $('peer').textContent=$('threadTitle').textContent=people[id].Name;
+ $('badge').textContent=Array.from(people[id].Name)[0].toUpperCase();$('badge').className='avatar tone'+id%4;
+ controls();$('stream').replaceChildren();dated.last=null;
+ historyList.forEach(render);scrollEnd();contacts();markRead();
 }
+function scrollEnd(){const s=$('stream');s.scrollTop=s.scrollHeight}
 function render(m){
  if(!active||(m.From!==active&&m.To!==active))return;
- const b=el('div',m.Text,'bubble'+(m.From===me.ID?' mine':''));
+ if(day(m.Time)!==dated.last){dated.last=day(m.Time);$('stream').append(el('div',dated.last===day(Date.now())?'Today':dated.last,'day'))}
+ const mine=m.From===me.ID,b=el('div',m.Text,'bubble'+(mine?' mine':''));
  if(m.File){
  const button=el('button','Download '+m.File.toUpperCase());
  button.onclick=async()=>{const a=el('a','');a.download='wapi.'+m.File;a.href=URL.createObjectURL(await api('file?id='+m.ID));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
  b.append(button);
  }
- b.append(el('small',new Date(m.Time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})));
- $('stream').append(b);$('stream').scrollTop=$('stream').scrollHeight;
+ const stamp=el('small',clock(m.Time));
+ if(mine){const status=el('span',m.ID<=reads[active]?' · Read':' · Sent');status.dataset.mid=m.ID;stamp.append(status)}
+ b.append(stamp);$('stream').append(b);
 }
 $('back').onclick=()=>$('app').classList.remove('open');$('filter').oninput=contacts;
+$('tabs').onclick=e=>{if(!e.target.dataset.tab)return;tab=e.target.dataset.tab;for(const b of $('tabs').children)b.classList.toggle('selected',b===e.target);contacts()};
+document.addEventListener('visibilitychange',markRead);
+mobile.addEventListener('change',markRead);
 async function poll(){
- if(busy)return;busy=true;
+ let delay=0;
  try{
- const s=await api('state?since='+cursor);
- if(!me){me=s.me;$('login').hidden=true;$('app').hidden=false;$('who').textContent=me.Name;$('role').textContent=(me.Business?'Business':'Personal')+' · '+me.ID;$('settings').hidden=!me.Business}
- const changed=Object.keys(people).length!==Object.keys(s.people).length;
- people=s.people;cursor=s.cursor;historyList.push(...s.messages);s.messages.forEach(render);
- if(changed||s.messages.length)contacts();
- for(const sig of s.signals||[])await incoming(sig.from,sig.data);
- }catch(e){if(!me)$('login').hidden=false;else note(e.message)}finally{busy=false}
+ const s=await api('state?since='+cursor+'&version='+version);
+ $('link').textContent='Local pilot';
+ if(s.idle)return;
+ if(me&&me.ID!==s.me.ID){location.reload();return}
+ if(!me){me=s.me;$('login').hidden=true;$('app').hidden=false;$('who').textContent=me.Name;$('role').textContent=(me.Business?'Business':'Personal')+' · '+me.ID;
+ for(const k of ['settings','quick','workflow'])$(k).hidden=!me.Business;
+ for(const b of $('tabs').querySelectorAll('[data-tab="follow"],[data-tab="done"]'))b.hidden=!me.Business;
+ }
+ const previous=threads,oldReads=reads;
+ threads=s.threads;reads=s.reads;unavailable=s.unavailable;replies=s.replies||[];
+ people=s.people;cursor=s.cursor;version=s.version;
+ const pane=$('stream'),nearEnd=pane.scrollHeight-pane.scrollTop-pane.clientHeight<70;
+ for(const m of s.messages){
+ const id=m.From===me.ID?m.To:m.From;latest[id]=m;
+ if(m.To===me.ID&&m.ID>threads[id].Read)counts[id]=(counts[id]||0)+1;
+ historyList.push(m);render(m)
+ }
+ for(const id of Object.keys(threads))if(previous[id]&&previous[id].Read!==threads[id].Read)counts[id]=historyList.filter(m=>m.From===id&&m.ID>threads[id].Read).length;
+ if(active&&oldReads[active]!==reads[active])for(const e of pane.querySelectorAll('[data-mid]'))e.textContent=Number(e.dataset.mid)<=reads[active]?' · Read':' · Sent';
+ if(nearEnd||s.messages.some(m=>m.From===me.ID&&m.To===active))scrollEnd();
+ controls();contacts();markRead();
+ if(call&&unavailable[call.to])hang(false);
+ for(const sig of s.signals||[])if(!unavailable[sig.from])await incoming(sig.from,sig.data);
+ }catch(e){
+ if(!me){$('login').hidden=false;return}
+ $('link').textContent='Reconnecting';delay=1800;
+ }finally{if(me)setTimeout(poll,delay)}
 }
 async function send(file){
- const text=$('textbox').value;if(!file&&!text.trim())return;
- const to=active;await api('send?to='+to+(file?'&file':''),file||text);
+ const text=$('textbox').value;if(sending||(!file&&!text.trim()))return;
+ const to=active;sending=true;$('send').disabled=true;
+ try{await api('send?to='+to+(file?'&file':''),file||text);
  if(!file&&active===to&&text===$('textbox').value)$('textbox').value='';
- await poll();
+ }finally{sending=false;$('send').disabled=false}
 }
 $('send').onclick=()=>send();$('textbox').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)send()};
 $('attach').onclick=()=>$('file').click();$('file').onchange=()=>{const f=$('file').files[0];$('file').value='';if(f)send(f)};
+$('more').onclick=()=>$('options').showModal();
+$('block').onclick=async()=>{await sendChange(active,{Blocked:!threads[active].Blocked});$('options').close()};
+$('stage').onchange=async()=>{await sendChange(active,{Status:$('stage').value});$('options').close()};
+for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>b.closest('dialog').close();
+$('quick').onclick=()=>{
+ const items=replies.length?replies:['Thank you for your enquiry. Which model are you interested in?','I’ll check availability and get back to you.','Would you like a product demonstration?'];
+ $('edit').value=items.join('\n');$('choices').replaceChildren();
+ for(const text of items){const b=el('button',text);b.onclick=()=>{$('textbox').value=text;$('snippets').close();$('textbox').focus()};$('choices').append(b)}
+ $('snippets').showModal()
+};
+$('save').onclick=async()=>{
+ const a=$('edit').value.split('\n').map(x=>x.trim()).filter(Boolean);
+ if(a.length>12||a.some(x=>Array.from(x).length>500)){alert('Use up to 12 replies, each under 501 characters.');return}
+ await api('replies',JSON.stringify(a));replies=a;$('snippets').close();note(a.length?'Replies saved':'Default replies restored')
+};
 $('settings').onclick=async()=>{
- const v=await api('settings');$('info').textContent=location.origin+'/v21.0 · Phone ID '+v.PhoneID+' · Business ID '+v.BusinessID+' · Test token expires on server stop.';
- $('token').value=v.Token;$('keys').showModal();
+ const v=await api('settings');$('info').textContent=[location.origin+'/v21.0','Phone ID  '+v.PhoneID,'Business ID  '+v.BusinessID,'Test token expires on server stop.'].join('\n');
+ $('token').value=v.Token;
+ $('subscribe').textContent=v.Enabled?'Disable':'Enable';
+ $('event').textContent=v.Last?JSON.stringify(JSON.parse(v.Last),null,2):v.Enabled?'Challenge passed. Waiting for text.':'Disabled';
+ if(!$('keys').open)$('keys').showModal();
+};
+$('refresh').onclick=()=>$('settings').onclick();
+$('subscribe').onclick=async()=>{
+ const button=$('subscribe');button.disabled=true;
+ try{await api(button.textContent==='Enable'?'subscribe':'unsubscribe','');await $('settings').onclick()}
+ catch(e){$('event').textContent=e.message}
+ finally{button.disabled=false}
 };
 $('copy').onclick=async()=>{await navigator.clipboard.writeText($('token').value);$('copy').textContent='Copied'};
 $('rotate').onclick=async()=>{if(confirm('Invalidate the current test token?')){await api('rotate','');$('token').value=(await api('settings')).Token;$('copy').textContent='Copy token'}};
-$('closeKeys').onclick=()=>$('keys').close();$('keys').onclose=()=>{$('token').value='';$('copy').textContent='Copy token'};
+$('closeKeys').onclick=()=>$('keys').close();$('keys').onclose=()=>{$('token').value='';$('event').textContent='';$('copy').textContent='Copy token'};
 let call=null;
 function signal(c,data){return api('signal?to='+c.to,JSON.stringify({...data,id:c.id}))}
 function start(to,id,video,offer){
@@ -122,4 +213,8 @@ $('audio').onclick=()=>connect(start(active,crypto.randomUUID(),false));
 $('video').onclick=()=>connect(start(active,crypto.randomUUID(),true));
 $('answer').onclick=()=>connect(call);$('end').onclick=()=>hang();$('call').oncancel=()=>hang();
 $('mute').onclick=()=>{const a=call.stream.getAudioTracks()[0];a.enabled=!a.enabled;$('mute').textContent=a.enabled?'Mute':'Unmute'};
-poll();setInterval(()=>{if(me)poll()},800);
+fetch('/mode').then(r=>r.json()).then(({saved})=>{
+ $('notice').textContent=saved?'Saved on this PC · No end-to-end encryption':'Temporary chats · No end-to-end encryption';
+ $('privacy').textContent=(saved?'Accounts, messages and files stay on this PC. ':'All accounts and chats clear at shutdown. ')+'No end-to-end encryption. Use fictional data only.';
+});
+poll();

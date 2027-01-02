@@ -36,6 +36,9 @@ type session struct {
 }
 type pilot struct {
 	sync.Mutex
+	workspace
+	receiver string
+	hooks    map[string]*hookCheck
 	people   map[string]*person
 	sessions map[string]session
 	messages []message
@@ -46,13 +49,26 @@ type pilot struct {
 }
 
 func newPilot() *pilot {
-	return &pilot{people: map[string]*person{}, sessions: map[string]session{}, files: map[string][]byte{}, signals: map[string][]json.RawMessage{}, seen: map[string]int{}}
+	return &pilot{hooks: map[string]*hookCheck{}, workspace: workspace{updates: map[string]*update{}, threads: map[string]thread{}, replies: map[string][]string{}}, people: map[string]*person{}, sessions: map[string]session{}, files: map[string][]byte{}, signals: map[string][]json.RawMessage{}, seen: map[string]int{}}
 }
 func runWeb() {
 	p := newPilot()
+	if err := p.loadWeb(); err != nil {
+		log.Fatal(err)
+	}
+	if p.db != nil {
+		defer p.db.Close()
+	}
+
+	stop, err := p.startReceiver()
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer stop()
 	assets, _ := fs.Sub(webFiles, "web")
 	mux := http.NewServeMux()
 	mux.Handle("/", http.FileServerFS(assets))
+	mux.HandleFunc("GET /mode", func(w http.ResponseWriter, r *http.Request) { reply(w, 200, obj{"saved": p.db != nil}) })
 	mux.Handle("/app/", p)
 	mux.Handle("/v21.0/", p)
 	s := http.Server{Addr: "127.0.0.1:8080", ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 25 * time.Second, WriteTimeout: 30 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -65,13 +81,8 @@ func runWeb() {
 		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'")
 		mux.ServeHTTP(w, r)
 	})}
-	log.Print("Wapi test workspace http://127.0.0.1:8080 — temporary accounts, no real data")
+	log.Print("Wapi test workspace http://127.0.0.1:8080 — test data only")
 	log.Fatal(s.ListenAndServe())
-}
-func (p *pilot) post(a, b, text, file string) message {
-	m := message{len(p.messages) + 1, a, b, text, file, time.Now().Format(time.RFC3339)}
-	p.messages = append(p.messages, m)
-	return m
 }
 func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	p.Lock()
@@ -119,7 +130,14 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			found = &person{Name: a.Name, ID: strconv.Itoa(10001 + len(p.people)), Business: a.Business, salt: secret(), token: secret()}
 			found.hash, _ = pbkdf2.Key(sha256.New, a.Password, []byte(found.salt), 600000, 32)
+			if err := p.save("accounts", found.ID, accountRecord{found.Name, found.ID, found.salt, found.Business, found.hash}, nil); err != nil {
+				fail(w, 503, "Cannot save account")
+				return
+			}
 			p.people[found.ID] = found
+			for id := range p.people {
+				p.notify(id)
+			}
 		} else {
 			if found == nil {
 				fail(w, 401, "Check name and password")
@@ -149,13 +167,26 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "POST /app/logout":
 		delete(p.sessions, key)
 		delete(p.signals, id)
+		p.notify(id)
 		reply(w, 200, true)
 	case "GET /app/settings":
 		if !me.Business {
 			fail(w, 403, "Business only")
 			return
 		}
-		reply(w, 200, obj{"PhoneID": id, "BusinessID": "9" + id, "Token": me.token})
+		h := p.hook(id)
+		h.mu.Lock()
+		reply(w, 200, obj{"PhoneID": id, "BusinessID": "9" + id, "Token": me.token, "Enabled": h.enabled, "Last": h.last})
+		h.mu.Unlock()
+	case "POST /app/subscribe", "POST /app/unsubscribe":
+		if !me.Business {
+			fail(w, 403, "Business only")
+			return
+		}
+		if route == "POST /app/unsubscribe" {
+			r.Method = "DELETE"
+		}
+		p.subscription(w, r, id)
 	case "POST /app/rotate":
 		if !me.Business {
 			fail(w, 403, "Business only")
@@ -163,7 +194,112 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		me.token = secret()
 		reply(w, 200, true)
+	case "POST /app/thread":
+		if p.people[to] == nil || id == to {
+			fail(w, 400, "Choose a contact")
+			return
+		}
+		var change struct {
+			Read    int
+			Blocked *bool
+			Status  *string
+		}
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&change) != nil {
+			fail(w, 400, "Invalid conversation update")
+			return
+		}
+		k := id + ":" + to
+		t := p.threads[k]
+		if change.Read > t.Read {
+			if change.Read > len(p.messages) || p.messages[change.Read-1].To != id || p.messages[change.Read-1].From != to {
+				fail(w, 400, "Unknown message")
+				return
+			}
+			t.Read = change.Read
+		}
+		if change.Blocked != nil {
+			t.Blocked = *change.Blocked
+		}
+		if change.Status != nil {
+			if !me.Business {
+				fail(w, 403, "Business only")
+				return
+			}
+			switch *change.Status {
+			case "open", "follow", "done":
+				t.Status = *change.Status
+			default:
+				fail(w, 400, "Invalid status")
+				return
+			}
+		}
+		if err := p.save("threads", k, t, nil); err != nil {
+			fail(w, 503, "Cannot save settings")
+			return
+		}
+		p.threads[k] = t
+		p.notify(id, to)
+		reply(w, 200, t)
+	case "POST /app/replies":
+		if !me.Business {
+			fail(w, 403, "Business only")
+			return
+		}
+		var a []string
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 32768)).Decode(&a) != nil || len(a) > 12 {
+			fail(w, 400, "Use up to 12 replies")
+			return
+		}
+		for i, v := range a {
+			a[i] = strings.TrimSpace(v)
+			if a[i] == "" || len([]rune(v)) > 500 {
+				fail(w, 400, "Use 1–500 characters per reply")
+				return
+			}
+		}
+		if err := p.save("replies", id, a, nil); err != nil {
+			fail(w, 503, "Cannot save replies")
+			return
+		}
+		p.replies[id] = a
+		p.notify(id)
+		reply(w, 200, true)
 	case "GET /app/state":
+		version, _ := strconv.Atoi(q.Get("version"))
+		u := p.watch(id)
+		if version == u.version && len(p.signals[id]) == 0 {
+			ch := u.changed
+			p.Unlock()
+			select {
+			case <-ch:
+			case <-r.Context().Done():
+			case <-time.After(18 * time.Second):
+			}
+			p.Lock()
+			if r.Context().Err() != nil {
+				return
+			}
+			if p.sessions[key].id != id || time.Now().After(sess.expires) {
+				fail(w, 401, "Sign in again")
+				return
+			}
+			if version == u.version {
+				reply(w, 200, obj{"idle": true})
+				return
+			}
+		}
+		threads := map[string]thread{}
+		reads := map[string]int{}
+		unavailable := map[string]bool{}
+		for other := range p.people {
+			threads[other] = p.threads[id+":"+other]
+			if p.blocked(id, other) {
+				unavailable[other] = true
+			} else {
+				reads[other] = p.threads[other+":"+id].Read
+			}
+		}
+
 		since, _ := strconv.Atoi(q.Get("since"))
 		if since < 0 || since > len(p.messages) {
 			since = 0
@@ -176,7 +312,8 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		signals := p.signals[id]
 		delete(p.signals, id)
-		reply(w, 200, obj{"me": me, "people": p.people, "messages": list, "signals": signals, "cursor": len(p.messages)})
+		p.notify(id)
+		reply(w, 200, obj{"version": u.version, "threads": threads, "reads": reads, "unavailable": unavailable, "replies": p.replies[id], "me": me, "people": p.people, "messages": list, "signals": signals, "cursor": len(p.messages)})
 	case "GET /app/file":
 		i, _ := strconv.Atoi(q.Get("id"))
 		if i > 0 && i <= len(p.messages) {
@@ -184,7 +321,14 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if m.File != "" && (m.From == id || m.To == id) {
 				w.Header().Set("Content-Disposition", "attachment; filename=wapi."+m.File)
 				w.Header().Set("Content-Type", "application/octet-stream")
-				w.Write(p.files[m.File+strconv.Itoa(i)])
+				data := p.file(i)
+				if data == nil {
+					fail(w, 404, "File unavailable")
+					return
+				}
+				p.Unlock()
+				defer p.Lock()
+				w.Write(data)
 				return
 			}
 		}
@@ -192,6 +336,10 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "POST /app/send", "POST /app/signal":
 		if p.people[to] == nil || to == id {
 			fail(w, 400, "Choose someone")
+			return
+		}
+		if p.blocked(id, to) {
+			fail(w, 403, "Conversation unavailable")
 			return
 		}
 		if route == "POST /app/signal" {
@@ -202,11 +350,12 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			sig, _ := json.Marshal(obj{"from": id, "data": json.RawMessage(raw)})
 			p.signals[to] = append(p.signals[to], sig)
+			p.notify(to)
 			reply(w, 200, true)
 			return
 		}
 		if len(p.messages) >= 5000 {
-			fail(w, 409, "Restart to reset test workspace")
+			fail(w, 409, "Local workspace message limit reached")
 			return
 		}
 		if q.Has("file") {
@@ -220,10 +369,9 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				fail(w, 415, "Choose PDF, JPEG or PNG")
 				return
 			}
-			m := p.post(id, to, "", ext)
-			p.files[ext+strconv.Itoa(m.ID)] = b
-			p.used += len(b)
-			reply(w, 200, m)
+			if m, ok := p.post(w, id, to, "", ext, "", b); ok {
+				reply(w, 200, m)
+			}
 			return
 		}
 		b, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 16384))
@@ -232,7 +380,9 @@ func (p *pilot) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, 400, "Use 1–4096 characters")
 			return
 		}
-		reply(w, 200, p.post(id, to, text, ""))
+		if m, ok := p.post(w, id, to, text, "", "", nil); ok {
+			reply(w, 200, m)
+		}
 	default:
 		fail(w, 404, "Unknown operation")
 	}
@@ -241,6 +391,10 @@ func (p *pilot) api(w http.ResponseWriter, r *http.Request) {
 	for _, u := range p.people {
 		if !u.Business || !hmac.Equal([]byte(r.Header.Get("Authorization")), []byte("Bearer "+u.token)) {
 			continue
+		}
+		if r.URL.Path == "/v21.0/9"+u.ID+"/subscribed_apps" {
+			p.subscription(w, r, u.ID)
+			return
 		}
 		phone := obj{"id": u.ID, "display_phone_number": u.ID, "verified_name": u.Name}
 		switch r.Method + " " + strings.TrimPrefix(r.URL.Path, "/v21.0/") {
@@ -258,13 +412,28 @@ func (p *pilot) api(w http.ResponseWriter, r *http.Request) {
 				fail(w, 400, "Use a local test contact and text")
 				return
 			}
+			if p.blocked(u.ID, v.To) {
+				fail(w, 403, "Conversation unavailable")
+				return
+			}
 			k := r.Header.Get("Idempotency-Key")
-			i := p.seen[u.ID+"|"+v.To+"|"+k]
-			if k == "" || i == 0 {
-				i = p.post(u.ID, v.To, v.Text.Body, "").ID
-				if k != "" {
-					p.seen[u.ID+"|"+v.To+"|"+k] = i
+			if len(k) > 128 {
+				fail(w, 400, "Key too long")
+				return
+			}
+			if k != "" {
+				k = u.ID + "|" + v.To + "|" + k
+			}
+			i := p.seen[k]
+			if i == 0 {
+				m, ok := p.post(w, u.ID, v.To, v.Text.Body, "", k, nil)
+				if !ok {
+					return
 				}
+				i = m.ID
+			} else if p.messages[i-1].Text != v.Text.Body {
+				fail(w, 409, "Key already used for another message")
+				return
 			}
 			reply(w, 200, obj{"messaging_product": "whatsapp", "contacts": []obj{{"input": v.To, "wa_id": v.To}}, "messages": []obj{{"id": fmt.Sprintf("local.%d", i)}}})
 		default:

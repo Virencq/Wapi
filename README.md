@@ -1,7 +1,7 @@
 # Wapi · local messaging pilot
 
 A Flutter client patch and a Go business API for an independent Matrix network.
-Early development only. No deployment, no WhatsApp access and no real customer data.
+Early development only. Local data is stored without encryption. No deployment, no WhatsApp access and no real customer data.
 Use a disposable test server and two test accounts. No GitHub Actions required.
 
 ## Quick browser test on one PC
@@ -17,10 +17,10 @@ On Linux or macOS run **go run ./cmd/wapi web**. Visit http://127.0.0.1:8080 in 
 1. Create a fictional business in one window and a customer with a different name in the other. Use disposable passwords. All test accounts are listed in the contact picker.
 2. Select the other user in each window. Test text, Hindi, JPEG, PNG and PDF files up to 8 MiB. File downloads are unscanned. The shared workspace has a 64 MiB file budget.
 3. Choose Voice or Video, allow browser access and answer in the other window. Use headphones. WebRTC uses direct connections only. Without a working peer route it cannot carry media. This pilot has no TURN, offline calls or push.
-4. In the business window, open API for temporary IDs and the token. The customer ID is below their chat name. The local sandbox implements number lookup and text sends only. Rotate invalidates the previous token. Never use Meta or live CRM tokens.
-5. Exit signs out. Ctrl+C stops the server and discards all accounts, files, sessions, tokens and messages.
+4. In the business window, open API for temporary IDs and the token. Open Test incoming webhook to enable and inspect a signed event delivered to an internal loopback receiver. The customer ID is below their chat name. The local sandbox implements number lookup, subscription challenge and text sends. Rotate invalidates the previous token. Never use Meta or live CRM tokens.
+5. Exit signs out. Ctrl+C stops the server. Accounts, messages and attachments remain in local/web.db. Sessions and test API tokens reset on restart.
 
-This small embedded HTML and JavaScript client uses an isolated in-memory Go server. It does **not** connect to the Flutter app, Matrix, WhatsApp or a live WACRM. Messages are readable by the test server. Do not expose it via a tunnel. One active browser per account. Use the Matrix gateway below for external integration tests. The two modes are independent.
+This small embedded HTML and JavaScript client uses a local Go server and a bbolt database. Set WAPI_EPHEMERAL=1 before starting for temporary in-memory testing. It does **not** connect to the Flutter app, Matrix, WhatsApp or a live WACRM. Messages are readable by the test server. Do not expose it via a tunnel. One active browser per account. Use the Matrix gateway below for external integration tests. The two modes are independent.
 
 Browser regression test with Python Playwright and Chromium installed: start a fresh empty web workspace and run python tests/browser.py. Set CHROMIUM to a custom Chromium executable if necessary. SIGNAL_ONLY=1 tests offer/answer and hang-up without asserting media transport.
 
